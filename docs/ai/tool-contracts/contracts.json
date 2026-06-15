@@ -1,0 +1,1855 @@
+{
+  "schema_version": 1,
+  "contracts": [
+    {
+      "name": "check_ai_governance",
+      "purpose": "Validate canonical AI governance documents, traceability metadata, runtime leak boundaries, and governance follow-up warnings.",
+      "path": "scripts/check_ai_governance.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_ai_governance.py",
+      "inputs": [
+        "docs/ai",
+        "docs/requirements",
+        ".codex/harness.toml",
+        "git diff state"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo",
+        "git_read"
+      ],
+      "permissions": [
+        "read-repo",
+        "git-read"
+      ],
+      "timeout_seconds": 60,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "hook",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_ai_governance.py"
+      ]
+    },
+    {
+      "name": "check_code_shape",
+      "purpose": "Check repo Python and shell files against code-shape budgets for staged or repo-wide review.",
+      "path": "scripts/check_code_shape.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_code_shape.py --all",
+      "inputs": [
+        ".codex/code_shape.toml",
+        "repository source files",
+        "git index"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo",
+        "git_read"
+      ],
+      "permissions": [
+        "read-repo",
+        "git-read"
+      ],
+      "timeout_seconds": 60,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_code_shape.py --all",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_code_shape.py --staged"
+      ]
+    },
+    {
+      "name": "ruff_python_linter",
+      "purpose": "Run the repo P0 Python linter over harness hooks, scripts, and tests.",
+      "path": "pyproject.toml",
+      "command": "python3 -m ruff check .codex/hooks scripts tests",
+      "inputs": [
+        "pyproject.toml",
+        ".codex/requirements.txt",
+        ".codex/hooks",
+        "scripts",
+        "tests"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 60,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        "python3 -m ruff check .codex/hooks scripts tests"
+      ],
+      "notes": "Ruff is intentionally scoped to E9 and Pyflakes F rules first."
+    },
+    {
+      "name": "git_diff_whitespace_check",
+      "purpose": "Detect whitespace errors in the current changed diff before CI or review.",
+      "path": ".github/workflows/governance-and-smoke.yml",
+      "command": "git diff --check",
+      "inputs": [
+        "git diff state"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "git_read"
+      ],
+      "permissions": [
+        "git-read"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        "git diff --check"
+      ]
+    },
+    {
+      "name": "check_requirements_shape",
+      "purpose": "Validate REQDOC, REQ, WS, traceability matrix, and external source-boundary metadata shape.",
+      "path": "scripts/check_requirements_shape.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_requirements_shape.py",
+      "inputs": [
+        "docs/requirements"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 45,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "hook",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_requirements_shape.py"
+      ]
+    },
+    {
+      "name": "check_context_budget",
+      "purpose": "Warn when always-on context, active handoffs, ADR count, skills, or server declarations approach configured budgets.",
+      "path": "scripts/check_context_budget.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_context_budget.py",
+      "inputs": [
+        "AGENTS.md",
+        "docs/ai",
+        ".agents/skills",
+        ".codex/harness.toml"
+      ],
+      "outputs": [
+        "stdout warning report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 45,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_context_budget.py"
+      ]
+    },
+    {
+      "name": "check_branch_hygiene",
+      "purpose": "Audit GitHub branch hygiene, open PR budgets, stale branches, and failed open PRs.",
+      "path": "scripts/check_branch_hygiene.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_branch_hygiene.py --strict",
+      "inputs": [
+        "git remote state",
+        "GitHub API state",
+        ".codex/harness.toml"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON or markdown report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "git_read",
+        "github_read",
+        "network_read"
+      ],
+      "permissions": [
+        "git-read",
+        "github-read",
+        "network-read"
+      ],
+      "timeout_seconds": 180,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "manual",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_branch_hygiene.py --strict"
+      ],
+      "dangerous_flags": [
+        "--delete-remote-stale",
+        "--delete-local-stale",
+        "--close-failed-dependabot-prs"
+      ],
+      "notes": "Default strict audit is read-only; dangerous flags need separate human confirmation."
+    },
+    {
+      "name": "check_github_guardrails",
+      "purpose": "Audit local and remote GitHub guardrails including workflows, CODEOWNERS, PR template, permissions, Dependabot, and branch protection visibility.",
+      "path": "scripts/check_github_guardrails.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_github_guardrails.py",
+      "inputs": [
+        ".github",
+        "git remote state",
+        "GitHub API state"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo",
+        "git_read",
+        "github_read",
+        "network_read"
+      ],
+      "permissions": [
+        "read-repo",
+        "git-read",
+        "github-read",
+        "network-read"
+      ],
+      "timeout_seconds": 180,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "manual",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_github_guardrails.py"
+      ],
+      "notes": "Remote UNKNOWN and plan-limited findings are evidence, not success."
+    },
+    {
+      "name": "reduce_runtime_observations",
+      "purpose": "Reduce local runtime observation JSONL into a handoff-first markdown draft for main-agent review.",
+      "path": "scripts/reduce_runtime_observations.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/reduce_runtime_observations.py",
+      "inputs": [
+        ".codex/runtime/observations/*.jsonl",
+        "CLI metadata flags"
+      ],
+      "outputs": [
+        "markdown draft on stdout or output file"
+      ],
+      "side_effects": [
+        "read_runtime",
+        "write_runtime"
+      ],
+      "permissions": [
+        "read-runtime",
+        "write-runtime"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/reduce_runtime_observations.py"
+      ]
+    },
+    {
+      "name": "stop_runtime_observation",
+      "purpose": "Append sanitized Stop hook observations and local agent-trace/v1 events for runtime recovery.",
+      "path": ".codex/hooks/stop_runtime_observation.py",
+      "command": ".codex/hooks/run_with_repo_python.sh .codex/hooks/stop_runtime_observation.py",
+      "inputs": [
+        "Codex Stop hook JSON payload on stdin",
+        "git status",
+        "runtime traceability catalog"
+      ],
+      "outputs": [
+        ".codex/runtime/observations/YYYY-MM-DD.jsonl",
+        ".codex/runtime/observations/agent-traces/YYYY-MM-DD.agent-trace.jsonl",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo",
+        "git_read",
+        "write_runtime"
+      ],
+      "permissions": [
+        "read-repo",
+        "git-read",
+        "write-runtime"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "hook",
+      "verification_commands": [
+        "python3 tests/test_runtime_stop_hooks.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_agent_trace_schema.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "repo-local-runtime-writer",
+      "sandbox_requirement": "repo-local filesystem only",
+      "notes": "Writes local runtime evidence only; it does not export to OpenTelemetry, OpenAI, or any remote trace backend."
+    },
+    {
+      "name": "stop_runtime_session",
+      "purpose": "Persist the local runtime session markdown and execution snapshot used for bounded checkpoint and resume.",
+      "path": ".codex/hooks/stop_runtime_session.py",
+      "command": ".codex/hooks/run_with_repo_python.sh .codex/hooks/stop_runtime_session.py",
+      "inputs": [
+        "Codex Stop hook JSON payload on stdin",
+        "git status",
+        "docs/ai/working-context.md"
+      ],
+      "outputs": [
+        ".codex/runtime/sessions/*.md",
+        ".codex/runtime/execution-snapshots/*.json",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo",
+        "git_read",
+        "write_runtime"
+      ],
+      "permissions": [
+        "read-repo",
+        "git-read",
+        "write-runtime"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "hook",
+      "verification_commands": [
+        "python3 tests/test_runtime_stop_hooks.py",
+        "python3 tests/test_runtime_execution_snapshots.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_runtime_execution_snapshots.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "repo-local-runtime-writer",
+      "sandbox_requirement": "repo-local filesystem only",
+      "notes": "Writes local resume artifacts only. The execution snapshot supports bounded checkpoint and resume but does not promote runtime files to canonical governance truth."
+    },
+    {
+      "name": "check_agent_trace_schema",
+      "purpose": "Validate the repo-local agent trace JSON Schema and JSONL sample.",
+      "path": "scripts/check_agent_trace_schema.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_agent_trace_schema.py",
+      "inputs": [
+        "docs/ai/standards/agent-trace.schema.json",
+        "docs/ai/standards/agent-trace-sample.jsonl"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_agent_trace_schema.py"
+      ]
+    },
+    {
+      "name": "check_agent_eval_dataset",
+      "purpose": "Validate the standard agent workflow eval dataset shape and referenced repo checks.",
+      "path": "scripts/check_agent_eval_dataset.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_agent_eval_dataset.py",
+      "inputs": [
+        "docs/ai/evals/agent-harness-evals.jsonl",
+        "repository check scripts"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_agent_eval_dataset.py"
+      ]
+    },
+    {
+      "name": "run_agent_eval_dataset",
+      "purpose": "Run or dry-run the standard agent workflow eval dataset with a deterministic local grader.",
+      "path": "scripts/run_agent_eval_dataset.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/run_agent_eval_dataset.py --dry-run",
+      "inputs": [
+        "docs/ai/evals/agent-harness-evals.jsonl",
+        "repository check scripts"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 300,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/run_agent_eval_dataset.py --dry-run",
+        "python3 tests/test_agent_eval_runner.py"
+      ],
+      "notes": "The default contract command is dry-run. Running without --dry-run executes each selected eval item's expected repo-local checks and should be an explicit local action."
+    },
+    {
+      "name": "check_task_outcome_eval_dataset",
+      "purpose": "Validate the task outcome eval dataset that measures real task completion quality beside workflow-only evals.",
+      "path": "scripts/check_task_outcome_eval_dataset.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_task_outcome_eval_dataset.py",
+      "inputs": [
+        "docs/ai/evals/task-outcome-evals.jsonl",
+        "repository check scripts"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_task_outcome_eval_dataset.py",
+        "python3 tests/test_task_outcome_eval_dataset.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "repo-local-dataset-validator",
+      "sandbox_requirement": "none"
+    },
+    {
+      "name": "run_task_outcome_eval_dataset",
+      "purpose": "Dry-run or execute the task outcome eval dataset with outcome, overreach, resume-stability, and cost proxies.",
+      "path": "scripts/run_task_outcome_eval_dataset.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/run_task_outcome_eval_dataset.py --dry-run",
+      "inputs": [
+        "docs/ai/evals/task-outcome-evals.jsonl",
+        "repository check scripts"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON output file",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 300,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/run_task_outcome_eval_dataset.py --dry-run",
+        "python3 tests/test_task_outcome_eval_dataset.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "repo-local-deterministic-eval-runner",
+      "sandbox_requirement": "none",
+      "notes": "The default contract command is dry-run. Executing without --dry-run runs repo-local checks only and reports task outcome, aggregate pass/warn/review/fail counts, blocked resume/guardrail counts, and bounded cost proxies."
+    },
+    {
+      "name": "export_agent_trace_local",
+      "purpose": "Convert agent-trace/v1 JSONL into a local JSON adapter payload without remote network export.",
+      "path": "scripts/export_agent_trace.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/export_agent_trace.py --input docs/ai/standards/agent-trace-sample.jsonl",
+      "inputs": [
+        "agent-trace/v1 JSONL",
+        "docs/ai/standards/agent-trace.schema.json"
+      ],
+      "outputs": [
+        "stdout JSON report",
+        "optional local JSON output file",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/export_agent_trace.py --input docs/ai/standards/agent-trace-sample.jsonl",
+        "python3 tests/test_agent_trace_export.py"
+      ],
+      "notes": "This adapter sets network_exported=false and does not claim OpenAI, OTLP, MCP, or A2A interoperability."
+    },
+    {
+      "name": "export_agent_trace_otlp_pilot",
+      "purpose": "Render agent-trace/v1 JSONL as OTLP HTTP JSON for local interop pilots; network export requires explicit --send and --endpoint.",
+      "path": "scripts/export_agent_trace.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/export_agent_trace.py --input docs/ai/standards/agent-trace-sample.jsonl --format otlp-http-json",
+      "inputs": [
+        "agent-trace/v1 JSONL",
+        "docs/ai/standards/agent-trace.schema.json",
+        "explicit endpoint only when --send is used"
+      ],
+      "outputs": [
+        "stdout JSON report",
+        "optional local JSON output file",
+        "network_exported evidence flag",
+        "optional HTTP status when --send is explicit"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/export_agent_trace.py --input docs/ai/standards/agent-trace-sample.jsonl --format otlp-http-json",
+        "python3 tests/test_agent_trace_export.py"
+      ],
+      "transport": "otlp-http-json",
+      "auth_scope": "explicit endpoint only when --send is used",
+      "local_vs_remote": "local-pilot-to-remote-ready",
+      "trust_level": "pilot-interop-adapter",
+      "sandbox_requirement": "explicit operator send decision for network path",
+      "dangerous_flags": [
+        "--send",
+        "--endpoint"
+      ],
+      "notes": "Default command is no-network. Using --send performs an OTLP HTTP POST and must be treated as explicit manual interop evidence, not OpenAI/MCP/A2A completion."
+    },
+    {
+      "name": "verify_remote_trace_interop",
+      "purpose": "Run one bounded OTLP probe and emit an interop report that distinguishes local-only, pilot-remote, and verified-remote claim levels.",
+      "path": "scripts/verify_remote_trace_interop.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/verify_remote_trace_interop.py --input docs/ai/standards/agent-trace-sample.jsonl",
+      "inputs": [
+        "agent-trace/v1 JSONL",
+        "explicit endpoint only when --send is used",
+        "docs/ai/adr/ADR-017-trace-remote-interop-boundary.md"
+      ],
+      "outputs": [
+        "stdout JSON report",
+        "structured export_attempt / endpoint_evidence / claim_evidence fields",
+        "optional JSON output file",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 60,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/verify_remote_trace_interop.py --input docs/ai/standards/agent-trace-sample.jsonl",
+        "python3 tests/test_remote_trace_interop.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_remote_trace_interop_report.py"
+      ],
+      "transport": "otlp-http-json",
+      "auth_scope": "bounded single probe with explicit endpoint and optional verified-remote review",
+      "local_vs_remote": "bounded-remote-interop",
+      "trust_level": "pilot-remote-evidence",
+      "sandbox_requirement": "explicit operator send decision for network path",
+      "dangerous_flags": [
+        "--send",
+        "--endpoint",
+        "--verified-remote"
+      ],
+      "notes": "The default command is local-only and no-network. A verified-remote claim requires a successful bounded probe plus explicit operator review evidence; the script does not auto-upgrade pilot-remote to broad interop completion, loopback / localhost endpoints cannot be promoted to verified-remote, and raw request/response payloads are withheld."
+    },
+    {
+      "name": "check_remote_trace_interop_report",
+      "purpose": "Validate bounded remote trace interop reports and prevent local capture-server evidence from being misreported as verified remote interoperability.",
+      "path": "scripts/check_remote_trace_interop_report.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_remote_trace_interop_report.py",
+      "inputs": [
+        "docs/ai/standards/trace-remote-interop-report.sample.json"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_remote_trace_interop_report.py",
+        "python3 tests/test_remote_trace_interop.py"
+      ],
+      "transport": "otlp-http-json",
+      "auth_scope": "no auth by default; report validation only",
+      "local_vs_remote": "bounded-remote-interop",
+      "trust_level": "interop-report-validator",
+      "sandbox_requirement": "none",
+      "notes": "The validator rejects verified-remote reports backed only by localhost, 127.0.0.1, ::1, or other loopback endpoint evidence."
+    },
+    {
+      "name": "summarize_runtime_traces",
+      "purpose": "Summarize local runtime observations and agent-trace/v1 JSONL into a bounded no-network report for promotion review.",
+      "path": "scripts/summarize_runtime_traces.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/summarize_runtime_traces.py --runtime-dir .codex/runtime/observations",
+      "inputs": [
+        ".codex/runtime/observations/*.jsonl",
+        ".codex/runtime/observations/agent-traces/*.agent-trace.jsonl"
+      ],
+      "outputs": [
+        "stdout markdown report",
+        "optional stdout JSON report"
+      ],
+      "side_effects": [
+        "read_runtime"
+      ],
+      "permissions": [
+        "read-runtime"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        "python3 tests/test_summarize_runtime_traces.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/summarize_runtime_traces.py --runtime-dir .codex/runtime/observations"
+      ],
+      "notes": "This report is local evidence only. It does not upload traces, claim OpenAI/OTLP/MCP/A2A interoperability, or replace canonical docs."
+    },
+    {
+      "name": "check_runtime_execution_snapshots",
+      "purpose": "Validate local execution snapshot artifacts used for bounded checkpoint and resume.",
+      "path": "scripts/check_runtime_execution_snapshots.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_runtime_execution_snapshots.py",
+      "inputs": [
+        ".codex/runtime/execution-snapshots/*.json",
+        "docs/ai/tool-contracts/contracts.json"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo",
+        "read_runtime"
+      ],
+      "permissions": [
+        "read-repo",
+        "read-runtime"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_runtime_execution_snapshots.py",
+        "python3 tests/test_runtime_execution_snapshots.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "runtime-checkpoint-validator",
+      "sandbox_requirement": "none"
+    },
+    {
+      "name": "summarize_harness_capabilities",
+      "purpose": "Summarize durability, interop, task-eval, and high-impact guardrail coverage into a compact control-plane view.",
+      "path": "scripts/summarize_harness_capabilities.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/summarize_harness_capabilities.py",
+      "inputs": [
+        ".codex/runtime/execution-snapshots/*.json",
+        ".codex/runtime/trace-interop/*.json",
+        ".codex/runtime/task-outcome-evals/*.json",
+        "docs/ai/standards/harness-sample-gap-evidence.jsonl",
+        "docs/ai/security/agentic-red-team-samples.jsonl"
+      ],
+      "outputs": [
+        "stdout markdown report",
+        "optional stdout JSON report"
+      ],
+      "side_effects": [
+        "read_repo",
+        "read_runtime"
+      ],
+      "permissions": [
+        "read-repo",
+        "read-runtime"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/summarize_harness_capabilities.py",
+        "python3 tests/test_summarize_harness_capabilities.py"
+      ],
+      "local_vs_remote": "local-control-plane-summary",
+      "trust_level": "summary-report",
+      "sandbox_requirement": "none",
+      "notes": "This summary compresses existing evidence surfaces including resume readiness, local/pilot/verified interop counts, endpoint failure mode, task-eval aggregate counts, and blocked resume/guardrail reasons; it does not create new evidence or upgrade advisory controls by itself."
+    },
+    {
+      "name": "collect_harness_sample_gaps",
+      "purpose": "List pending real-scenario sample gaps for security evidence, AI guardrails, workflow skills, and future trace interop, with current sample-checker and generic gap-ledger counts where available.",
+      "path": "scripts/collect_harness_sample_gaps.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/collect_harness_sample_gaps.py",
+      "inputs": [
+        "static sample gap registry in script",
+        "bounded sample checker reports",
+        "docs/ai/standards/harness-sample-gap-evidence.jsonl"
+      ],
+      "outputs": [
+        "stdout markdown report",
+        "optional JSON report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "none"
+      ],
+      "permissions": [
+        "none"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/collect_harness_sample_gaps.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/collect_harness_sample_gaps.py --json",
+        "python3 tests/test_harness_sample_gaps.py"
+      ],
+      "notes": "The collector targets missing real samples and reports current sample counts, including the generic gap evidence ledger. CI writes markdown plus JSON collector output and appends the markdown report to the GitHub step summary. It does not create evidence by itself."
+    },
+    {
+      "name": "check_harness_sample_gap_evidence",
+      "purpose": "Validate the generic bounded JSONL intake for roadmap sample gaps that do not yet have a dedicated checker, including bounded local and remote interop samples.",
+      "path": "scripts/check_harness_sample_gap_evidence.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_gap_evidence.py",
+      "inputs": [
+        "docs/ai/standards/harness-sample-gap-evidence.jsonl"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON report",
+        "local interop boundary findings",
+        "remote interop boundary findings",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_gap_evidence.py",
+        "python3 tests/test_harness_sample_gap_evidence.py"
+      ],
+      "notes": "Local interop evidence proves only local harness behavior. Remote interop evidence must use source_type real-interop-run, keep no_external_claim=true, set local_only=false, record only bounded endpoint_scope/remote_status/network_exported fields, and avoid raw payloads, prompts, transcripts, secrets, account ids, runtime paths, or tool output. evidence_refs must resolve to existing repo-relative paths; path selectors such as markdown anchors, pytest node ids, or JSONL line suffixes are allowed only when the underlying repo path exists. A pending or accepted real-interop-run sample opens review only; it does not prove hosted collector, OpenAI, MCP, A2A, or native sandbox interoperability."
+    },
+    {
+      "name": "check_harness_sample_followup_coverage",
+      "purpose": "Audit that harness sample-gap control-plane files, governance workflow sample summaries, and readiness routing helpers map to the harness-sample-gap-evidence change-triggered follow-up, and that required command coverage exactly matches the routed HARNESS_SAMPLE_GAP_COMMANDS package including baseline intake/readiness commands, unit tests, dynamic workflow-output assertions, empty-scope regressions, intake JSON output, readiness next-collection routing, local-sample-only template skip, and future/local-inclusive state commands.",
+      "path": "scripts/check_harness_sample_followup_coverage.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_followup_coverage.py",
+      "inputs": [
+        "scripts/check_change_triggered_followups.py",
+        "scripts/change_triggered_harness_sample_rules.py",
+        "required discovery and command constants from scripts/harness_sample_followup_coverage_config.py",
+        ".github/workflows/governance-and-smoke.yml",
+        "sample-gap control-plane docs, scripts, tests, and template record helpers",
+        "readiness routing helpers including scripts/harness_burn_in_readiness_routing.py"
+      ],
+      "outputs": [
+        "stdout coverage audit",
+        "optional JSON report",
+        "checked sample-gap control-plane paths",
+        "missing follow-up paths",
+        "missing required command routes",
+        "routed commands missing from required coverage",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_followup_coverage.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_followup_coverage.py --json"
+      ],
+      "notes": "This is an advisory drift audit only. It verifies that sample-gap control-plane files, governance workflow sample-summary output, template record helpers, and readiness routing helpers still trigger harness-sample-gap-evidence and that REQUIRED_COMMANDS exactly covers the routed HARNESS_SAMPLE_GAP_COMMANDS package, including collection-config, queue, empty-scope regression, unfiltered intake/readiness baselines, intake JSON output, future/local-inclusive state, pending, active area / active priority planner-template-intake-readiness-pending focus commands, ledger-action / capture-gate / readiness filter commands, readiness next-collection routing commands, local-sample-only template skip, replacement, append, outcome, future-work contract, unit test, workflow-output test command, and coverage-audit commands. The workflow-output test derives active real-sample area, priority, capture-gate, ledger-action, and readiness summary commands plus section / cat-output checks from the current readiness report, so a new real-sample bucket or lane cannot be added only to follow-up coverage while missing from the GitHub step summary. CI writes markdown plus JSON coverage output and appends the audit to the GitHub step summary. It does not execute those commands, create evidence, or upgrade checks."
+    },
+    {
+      "name": "check_harness_collection_config",
+      "purpose": "Validate harness sample collection routing constants against the roadmap gap catalog, review command registry, active readiness capture gates, active real-sample areas/priorities/ledger actions/readiness states, pending capture-focus choices, and focused area / priority / capture-gate / ledger-action / readiness command coverage.",
+      "path": "scripts/check_harness_collection_config.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_collection_config.py",
+      "inputs": [
+        "static gap registry from scripts/collect_harness_sample_gaps.py",
+        "collection routing constants from scripts/harness_sample_collection_config.py",
+        "review command routing from scripts/harness_sample_review_commands.py",
+        "inclusive readiness routing from scripts/check_harness_burn_in_readiness.py",
+        "pending capture-focus choices from scripts/harness_pending_capture_focus.py",
+        "change-triggered command package from scripts/change_triggered_harness_sample_rules.py",
+        "active real-sample choice extraction from scripts/harness_collection_command_coverage.py",
+        "focused command coverage templates from scripts/harness_collection_command_templates.py",
+        "target sample ledgers"
+      ],
+      "outputs": [
+        "stdout collection config audit",
+        "optional JSON report",
+        "unknown gap id errors",
+        "missing target ledger errors",
+        "missing review command errors",
+        "active capture gate choice errors",
+        "missing focused area command errors",
+        "missing focused priority command errors",
+        "missing focused capture-gate command errors",
+        "missing focused ledger-action command errors",
+        "missing focused readiness command errors",
+        "missing pending capture-focus choice errors",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_collection_config.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_collection_config.py --json"
+      ],
+      "notes": "This is an advisory routing drift check only. It catches gap id, priority, trigger, target ledger, future-work, review-command, active capture-gate choice, active ledger-action choice, active readiness choice, focused area command drift, focused priority command drift, focused capture-gate command drift, focused ledger-action command drift, focused readiness command drift, and pending capture-focus choice drift for active real-sample area, priority, ledger-action, capture-gate, and readiness values. For every active real-sample area or priority it requires planner, template, intake, readiness, and pending-focus focused commands to stay in HARNESS_SAMPLE_GAP_COMMANDS. For every active real-sample capture gate it requires planner, template, intake, readiness, and pending-focus focused commands to stay in HARNESS_SAMPLE_GAP_COMMANDS. For every active real-sample ledger action it requires lane-wide planner, template, intake, and pending-focus full-expansion commands to stay in HARNESS_SAMPLE_GAP_COMMANDS. For every active real-sample readiness state it requires planner, template, intake, readiness, and pending-focus focused commands to stay in HARNESS_SAMPLE_GAP_COMMANDS. It does this without collecting samples, generating templates, or accepting evidence."
+    },
+    {
+      "name": "check_warning_sample_code_alignment",
+      "purpose": "Validate that warning hook finding and recommendation codes stay aligned with burn-in sample checker enums.",
+      "path": "scripts/check_warning_sample_code_alignment.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_warning_sample_code_alignment.py",
+      "inputs": [
+        ".codex/hooks/pre_tool_use_preflight.py",
+        ".codex/hooks/stop_loop_scope_monitor.py",
+        "scripts/check_pre_tool_use_preflight_samples.py",
+        "scripts/check_loop_scope_monitor_samples.py"
+      ],
+      "outputs": [
+        "stdout alignment report",
+        "optional JSON report",
+        "emitted hook finding codes",
+        "sample checker enum codes",
+        "Stop recommendation mapping coverage",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_warning_sample_code_alignment.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_warning_sample_code_alignment.py --json"
+      ],
+      "notes": "This is an advisory drift check only. It ensures hook-emitted warning codes remain valid sample input, but it does not collect evidence, accept pending samples, or upgrade warning-only hooks."
+    },
+    {
+      "name": "plan_harness_sample_collection",
+      "purpose": "Turn current roadmap sample gaps, readiness counts, and pending-slot coverage into an actionable real-sample collection or upgrade-decision review queue without creating evidence.",
+      "path": "scripts/plan_harness_sample_collection.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py",
+      "inputs": [
+        "static sample gap registry in script",
+        "collection routing constants from scripts/harness_sample_collection_config.py",
+        "collection item routing helpers from scripts/harness_sample_collection_items.py",
+        "bounded sample checker reports",
+        "readiness accounting from scripts/check_harness_burn_in_readiness.py",
+        "future-work contract state from scripts/check_harness_future_work_contracts.py",
+        "pending sample slot inventory from scripts/harness_sample_slots.py",
+        "pending sample summary helper from scripts/harness_sample_pending_summaries.py",
+        "sample review command routing from scripts/harness_sample_review_commands.py",
+        "collection lane command routing from scripts/harness_collection_lane_commands.py",
+        "collection queue rendering helpers from scripts/harness_sample_collection_render.py",
+        "docs/ai/standards/harness-sample-gap-evidence.jsonl",
+        "docs/ai/standards/harness-upgrade-decisions.jsonl"
+      ],
+      "outputs": [
+        "stdout markdown queue",
+        "queue summary counts by priority, readiness, pending slot status, and ledger action",
+        "optional capture-card markdown",
+        "optional JSON report",
+        "target checker command for queued gaps",
+        "per-item readiness_metric_delta when ledger accepted-real counts differ from the exact readiness source metric",
+        "per-item evidence_needed list, using next evidence needed for ready-gap upgrade decisions",
+        "lane-specific review command fields: replacement_review_command, append_review_command, outcome_review_command, upgrade_decision_review_command, and contract_precondition_review_command",
+        "capture gate counts plus per-item capture_gate and capture_gate_detail for real-event, placeholder-replacement, cross-task, remote-interop, upgrade-decision, contract, and no-collection preconditions",
+        "contract_blocker_state for future-work contract-precondition gaps with missing ADR refs, sample collection boundary, next action, and review command",
+        "pending slot status, refs, and review blockers for queued gaps",
+        "ledger action for whether to fill an existing placeholder, append a pending slot, review a pending slot, review an upgrade decision, define a contract, or avoid sample collection for local-only evidence",
+        "area, priority, actionable, ledger-action, pending-state, capture-gate, and readiness scoped queue filters",
+        "explicit no-match message for empty filtered markdown or capture-card output, with successful empty-scope exit",
+        "optional JSONL sample, upgrade-decision, or future-work contract template stdout",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --gap-id GAP-GUARDRAIL-PREFLIGHT-WARNING --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --priority P0 --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --ledger-action append-new-pending-slot --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --ledger-action fill-existing-placeholder --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --ledger-action review-upgrade-decision --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --include-future --ledger-action define-contract-precondition --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --actionable-only --pending-state without-pending --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --actionable-only --pending-state without-review-ready-pending --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --gap-id GAP-AGENTIC-CASCADE-STOP --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --gap-id GAP-TRACE-REMOTE-INTEROP --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-approved-remote-interop --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-approved-bounded-incident --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate replace-placeholder-after-real-event --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-security-workflow-event --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-bounded-real-incident --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-workflow-task-event --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-cross-task-resume --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-distinct-task-class-report --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --capture-gate requires-user-confirmed-high-impact-action --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --readiness needs-first-real-sample --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --readiness needs-more-real-samples --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --readiness ready-for-upgrade-discussion --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --include-accepted --readiness local-sample-only --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --gap-id GAP-DOES-NOT-EXIST --capture-card",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --include-future --ledger-action define-contract-precondition --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/plan_harness_sample_collection.py --gap-id GAP-GUARDRAIL-PREFLIGHT-WARNING --sample-template",
+        "python3 tests/test_plan_harness_sample_collection.py"
+      ],
+      "notes": "This queue is a planning surface only. It reports the target checker command, ledger action, pending slot review blockers, queue summary counts, readiness_metric_delta when ledger accepted-real counts differ from the exact readiness source metric, capture_gate/capture_gate_detail preconditions, and lane-specific review command fields alongside target artifacts so real-event capture can move straight to bounded review without duplicating placeholder slots. Markdown tables, capture cards, and JSON output expose readiness_metric_delta plus replacement_review_command, append_review_command, outcome_review_command, upgrade_decision_review_command, and contract_precondition_review_command so consumers do not infer review routing or readiness satisfaction from ledger_action or accepted-real row counts; do not infer review routing from ledger_action. Capture gates make real-event blockers machine-readable, including placeholder replacement after a real warning, cross-task resume, distinct task-class local trace report, user-confirmed high-impact action, ADR-017 remote interop probe, ADR-016 bounded cascade incident, security workflow event, bounded real incident, workflow task event, upgrade-decision review, future-work contract precondition, and local-only no-collection states. Empty filtered markdown or capture-card scopes print an explicit no-match message and exit successfully, so an absent lane is not confused with a tool failure or accepted evidence. Ready-for-upgrade discussion rows route draft review to check_harness_upgrade_decision_candidate.py <candidate-jsonl> before any decision-row replacement, reuse the existing upgrade decision id when one exists, and expose the decision row next_evidence_needed as per-gap evidence_needed / Next evidence needed in JSON and capture cards. Future-work contract-precondition rows also expose contract_blocker_state with missing ADR refs, sample collection boundary, next action, and review command so blocked lanes stay machine-routable without approving sampling; the lane-specific contract_precondition_review_command routes draft rows to check_harness_future_work_contract_candidate.py <candidate-jsonl> before any ledger replacement. Approved future-work gaps with sample_collection_allowed=true and complete ADR refs leave contract-precondition routing and use their dedicated sample target, such as bounded cascade-stop incident capture through the red-team append lane or trace remote interop capture through the generic real-interop-run append lane. Markdown, capture-card, and JSON stdout rendering is kept in scripts/harness_sample_collection_render.py so planner routing stays small and auditable. JSONL sample templates are pending stdout drafts; fill-existing-placeholder templates reuse the existing pending sample id and are replacement drafts, not append drafts. Ready-for-upgrade discussion gaps use review-upgrade-decision, target docs/ai/standards/harness-upgrade-decisions.jsonl, and emit bounded keep/promote/defer decision drafts instead of sample evidence. Contract-precondition templates are replacement drafts with sample_collection_allowed=false for still-blocked future-work gaps and reuse the existing contract id when one exists. Local-only accepted gaps use no-sample-collection so inclusive reports do not route them to append-new-pending-slot; the local-sample-only capture-card view uses --include-accepted to keep that no-collection boundary visible. The area/priority/ledger-action/actionable/pending-state/capture-gate/readiness filters help target focused collection lanes, append-new-pending-slot and fill-existing-placeholder lane-wide views, gaps without pending slots, gaps without review-ready pending slots, ADR-017 remote interop capture, ADR-016 approved bounded incident capture, placeholder-fill work, security workflow evidence capture, bounded real incident capture, workflow task event capture, cross-task resume capture, distinct task-class local trace report capture, user-confirmed high-impact action capture, ready-gap upgrade decision review, future-work contract precondition review, local-only no-collection visibility, a real-event precondition such as --capture-gate requires-approved-remote-interop, --capture-gate requires-approved-bounded-incident, --capture-gate replace-placeholder-after-real-event, --capture-gate requires-security-workflow-event, --capture-gate requires-bounded-real-incident, --capture-gate requires-workflow-task-event, --capture-gate requires-cross-task-resume, --capture-gate requires-distinct-task-class-report, or --capture-gate requires-user-confirmed-high-impact-action, a readiness state such as --readiness needs-first-real-sample, --readiness needs-more-real-samples, --readiness ready-for-upgrade-discussion, or --include-accepted --readiness local-sample-only, or an explicit empty scope; placeholder pending rows still need real events. CI writes markdown plus JSON queue output and appends the markdown queue plus active-area, active-priority, append-new-pending-slot, fill-existing-placeholder, remote interop, approved bounded incident, placeholder replacement, security workflow event, bounded real incident, workflow task event, cross-task resume, distinct task-class local trace report, user-confirmed high-impact action, upgrade decision review, needs-first-real-sample, needs-more-real-samples, ready-for-upgrade-discussion, and local-sample-only capture-card views to the GitHub step summary without writing ledgers. The planner does not collect real samples, approve high-impact actions, or prove missing evidence."
+    },
+    {
+      "name": "check_harness_burn_in_readiness",
+      "purpose": "Summarize whether roadmap sample gaps have enough accepted real, cross-task, or task-class evidence to discuss check upgrades, including ready-gap upgrade decision visibility.",
+      "path": "scripts/check_harness_burn_in_readiness.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py",
+      "inputs": [
+        "static sample gap registry in script",
+        "bounded sample checker reports",
+        "accepted-real/readiness delta helper from scripts/harness_burn_in_readiness_deltas.py",
+        "upgrade decision snapshot helper from scripts/harness_upgrade_decision_status.py",
+        "docs/ai/standards/harness-sample-gap-evidence.jsonl",
+        "docs/ai/standards/harness-upgrade-decisions.jsonl",
+        "docs/ai/security/agentic-red-team-samples.jsonl",
+        "docs/ai/checkpoints/resume-samples.jsonl"
+      ],
+      "outputs": [
+        "stdout readiness report",
+        "ready-gap upgrade decision counts",
+        "per-gap upgrade decision status and decision ref",
+        "ready gap ids without upgrade decisions",
+        "ready next evidence needed by gap",
+        "active area, priority, gap-id, capture-gate, and readiness filters",
+        "per-gap target artifact and target checker command",
+        "per-gap ledger action, lane-specific focused planner command, lane-specific focused intake command, and lane review command",
+        "area and priority counts",
+        "capture gate counts",
+        "accepted real/readiness metric deltas",
+        "readiness and capture-gate gap-id maps for summary handoff",
+        "per-gap capture gate and capture gate detail",
+        "future-work contract state evidence for contract-blocked rows",
+        "optional JSON report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --area agentic-red-team --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --area ai-guardrail --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --area runtime-durability --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --area security-evidence --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --area trace-interop --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --area workflow-skills --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --priority P0 --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --priority P1 --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --priority P2 --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --priority P3 --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --gap-id GAP-TRACE-REMOTE-INTEROP --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-approved-remote-interop --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-approved-bounded-incident --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate replace-placeholder-after-real-event --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-security-workflow-event --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-bounded-real-incident --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-workflow-task-event --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-cross-task-resume --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-distinct-task-class-report --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate requires-user-confirmed-high-impact-action --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --capture-gate upgrade-decision-review --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --readiness needs-first-real-sample --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --readiness needs-more-real-samples --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --readiness ready-for-upgrade-discussion --json",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_burn_in_readiness.py --include-future --include-accepted --readiness local-sample-only --json"
+      ],
+      "notes": "This readiness audit does not collect samples, generate evidence, or upgrade check levels. Local Trace Summary readiness counts accepted distinct task classes, not raw report rows. Local-only samples and future-work contracts remain explicitly non-upgrade evidence. The --area and --priority filters narrow the audit by roadmap bucket, --gap-id narrows it to one or more exact gaps, --capture-gate narrows it to one or more real-event preconditions, and --readiness narrows it to one or more readiness states such as needs-first-real-sample, needs-more-real-samples, ready-for-upgrade-discussion, or local-sample-only; empty filtered scopes stay read-only and report zero matching readiness items instead of implying evidence. Summary output includes accepted_real_readiness_metric_deltas, readiness_gap_ids, and capture_gate_gap_ids so operators can see where ledger accepted real counts differ from the exact readiness metric and see exact remaining gap ids for each readiness state or real-event precondition without scanning the full item table first. Each readiness item exposes its target artifact, target checker command, ledger action, lane-specific focused planner command, lane-specific focused intake command, and lane review command so operators can move from readiness status to the correct no-write append, replacement, upgrade-decision, contract-precondition, or no-sample path without opening pending focus first or running a generic intake command that returns an empty lane. The markdown report renders these fields in a Next Collection Commands section; JSON carries the same fields per item. Ready-for-upgrade discussion rows expose the current upgrade decision status, decision ref, aggregate decision counts, any missing decision ids, per-item next_evidence_needed, and top-level ready_next_evidence_needed_by_gap so keep-advisory follow-up evidence from the upgrade decision ledger is visible in readiness output without opening the upgrade-decision audit first. Contract-blocked rows reuse future-work contract_states to expose missing ADR refs, sample collection boundary, and next action without approving sampling; approved future-work contracts with complete ADR refs fall through to ordinary sample readiness such as needs-first-real-sample. strict keep/promote/defer validation remains in check_harness_upgrade_decisions.py. CI uses the future/local-inclusive markdown plus JSON report plus focused active area, active priority, real capture-gate, upgrade-decision-review, needs-first-real-sample, needs-more-real-samples, ready-for-upgrade-discussion, and local-sample-only readiness markdown sections for the GitHub step summary without changing readiness."
+    },
+    {
+      "name": "check_harness_sample_templates",
+      "purpose": "Validate generated pending sample templates, upgrade-decision drafts, and blocked future-work contract drafts against their target checkers so collection drafts and filtered capture queues do not drift from schemas.",
+      "path": "scripts/check_harness_sample_templates.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py",
+      "inputs": [
+        "generated pending templates, review-ready pending outcome candidates, upgrade-decision drafts, approved future-work pending drafts, and blocked contract drafts from scripts/plan_harness_sample_collection.py",
+        "outcome candidate helper from scripts/harness_sample_outcome_templates.py",
+        "bounded sample checker modules",
+        "outcome review gate from scripts/check_harness_sample_outcome.py",
+        "scripts/check_harness_upgrade_decisions.py",
+        "docs/ai/standards/harness-upgrade-decisions.jsonl",
+        "docs/ai/standards/harness-future-work-contracts.jsonl",
+        "docs/ai/checkpoints/stage-checkpoints.jsonl"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON report",
+        "area, priority, ledger-action, pending-state, capture-gate, and readiness scoped template filters",
+        "capture gate counts and per-validation capture_gate/capture_gate_detail",
+        "skipped no-sample-collection count and gap ids",
+        "outcome candidate validation for review-existing-pending-slot",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --actionable-only --pending-state without-pending",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --actionable-only --pending-state without-review-ready-pending",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --ledger-action append-new-pending-slot",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --ledger-action fill-existing-placeholder",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --ledger-action review-existing-pending-slot",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --ledger-action review-upgrade-decision",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --area workflow-skills --priority P2 --actionable-only --pending-state without-review-ready-pending",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-approved-remote-interop",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-approved-bounded-incident",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate replace-placeholder-after-real-event",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-security-workflow-event",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-bounded-real-incident",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-workflow-task-event",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-cross-task-resume",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-distinct-task-class-report",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --capture-gate requires-user-confirmed-high-impact-action",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --readiness needs-first-real-sample",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --readiness needs-more-real-samples",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --readiness ready-for-upgrade-discussion",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --readiness local-sample-only"
+      ],
+      "notes": "This is a template drift check only. It validates pending sample draft shape, review-ready pending outcome candidate shape, upgrade-decision draft shape, blocked future-work contract draft shape, and approved future-work pending sample draft shape, including focused area/priority/ledger-action/actionable/pending-state/capture-gate/readiness filtered queues. Capture-gate filtering lets operators validate a real-event precondition lane such as --capture-gate requires-approved-remote-interop, --capture-gate requires-approved-bounded-incident, --capture-gate replace-placeholder-after-real-event, --capture-gate requires-security-workflow-event, --capture-gate requires-bounded-real-incident, --capture-gate requires-workflow-task-event, --capture-gate requires-cross-task-resume, --capture-gate requires-distinct-task-class-report, or --capture-gate requires-user-confirmed-high-impact-action without scanning unrelated templates; readiness filtering lets operators validate a state lane such as --readiness needs-first-real-sample, --readiness needs-more-real-samples, --readiness ready-for-upgrade-discussion, or --readiness local-sample-only without mixing first-sample blockers, partial burn-in lanes, ready decision drafts, and local-only no-collection rows. CI appends the default template drift report plus active-area and active-priority focused reports, append-new-pending-slot, fill-existing-placeholder, remote interop, approved bounded incident, placeholder replacement, security workflow event, bounded real incident, workflow task event, cross-task resume, distinct task-class local trace report, user-confirmed high-impact action, upgrade decision review, needs-first-real-sample, needs-more-real-samples, ready-for-upgrade-discussion, and local-sample-only focused reports to the GitHub step summary without writing ledgers. JSON and text output expose capture_gate_counts, skipped no-sample-collection count/gap ids, and each validation entry carries capture_gate/capture_gate_detail. Local-only no-sample-collection rows are skipped and reported instead of converted into placeholder sample drafts. It also protects placeholder-fill templates by validating the replacement draft shape without treating it as a ledger append. For review-existing-pending-slot, the template is generated from the original pending ledger row and validated through check_harness_sample_outcome.py so outcome review lanes cannot silently emit ordinary pending templates. It validates ready-gap decision drafts through check_harness_upgrade_decision_candidate.py without treating them as sample evidence. It does not append evidence, collect real samples, approve future-work sampling, or convert templates into accepted burn-in."
+    },
+    {
+      "name": "build_harness_sample_intake_bundle",
+      "purpose": "Group actionable harness sample templates that lack review-ready pending slots, plus focused upgrade-decision drafts, by target artifact for operator review without writing evidence.",
+      "path": "scripts/build_harness_sample_intake_bundle.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py",
+      "inputs": [
+        "collection queue from scripts/plan_harness_sample_collection.py",
+        "generated pending templates, outcome candidates, upgrade-decision drafts, and contract drafts from scripts/harness_sample_templates.py",
+        "outcome candidate helper from scripts/harness_sample_outcome_templates.py",
+        "template validation routing from scripts/check_harness_sample_templates.py",
+        "sample review command routing from scripts/harness_sample_review_commands.py",
+        "collection lane command routing from scripts/harness_collection_lane_commands.py",
+        "markdown rendering helpers from scripts/harness_sample_intake_render.py",
+        "pending sample slot inventory from scripts/harness_sample_slots.py",
+        "bounded sample ledgers"
+      ],
+      "outputs": [
+        "stdout markdown intake bundle grouped by target artifact",
+        "compact markdown summary for GitHub step summaries",
+        "optional JSON report",
+        "target checker command for each generated entry",
+        "per-entry readiness_metric_delta in text, summary, and JSON output when accepted-real ledger counts differ from the exact readiness source metric",
+        "evidence_needed capture checklist for each generated entry, including ready-gap next evidence needed",
+        "capture gate counts plus per-entry capture_gate and capture_gate_detail for the real-event or review precondition",
+        "placeholder replacement review command for fill-existing-placeholder entries",
+        "pending append review command for append-new-pending-slot entries",
+        "dedicated outcome_review_command for review-existing-pending-slot entries",
+        "outcome candidate write mode for review-existing-pending-slot entries",
+        "dedicated upgrade_decision_review_command for review-upgrade-decision entries",
+        "dedicated contract_precondition_review_command for define-contract-precondition entries",
+        "contract_blocker_state for define-contract-precondition entries",
+        "area, priority, gap, ledger-action, pending-state, capture-gate, and readiness scoped bundle filters",
+        "readiness counts for generated entries",
+        "explicit no-match message for empty filtered text or summary output",
+        "ledger action counts and per-entry ledger action",
+        "pending slot status, review state, review blockers, sample id, and ledger refs for each generated entry",
+        "validation errors for generated draft templates",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --area ai-guardrail --priority P0 --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --ledger-action append-new-pending-slot --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --ledger-action fill-existing-placeholder --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --ledger-action review-existing-pending-slot --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --ledger-action review-upgrade-decision --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --ledger-action define-contract-precondition --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --gap-id GAP-AGENTIC-CASCADE-STOP --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --gap-id GAP-TRACE-REMOTE-INTEROP --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-approved-remote-interop --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-approved-bounded-incident --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate replace-placeholder-after-real-event --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-security-workflow-event --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-bounded-real-incident --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-workflow-task-event --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-cross-task-resume --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-distinct-task-class-report --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --capture-gate requires-user-confirmed-high-impact-action --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --readiness needs-first-real-sample --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --readiness needs-more-real-samples --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --readiness ready-for-upgrade-discussion --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --gap-id GAP-DOES-NOT-EXIST --summary",
+        ".codex/hooks/run_with_repo_python.sh scripts/build_harness_sample_intake_bundle.py --json"
+      ],
+      "notes": "This is a stdout-only draft bundle. It uses the without-review-ready-pending queue by default so placeholder pending rows remain eligible for real event capture, and it annotates each entry with target checker command, readiness_metric_delta when accepted-real ledger counts differ from the exact readiness source metric, capture_gate/capture_gate_detail preconditions, evidence_needed capture checklist, ledger action, pending slot status, review blockers, and ledger refs to prevent placeholder rows, accepted-real row counts, or schema-valid templates from being mistaken for accepted evidence or readiness-satisfied evidence. Empty filtered text or summary scopes print an explicit no-match message and exit successfully, so an absent intake lane is not confused with a tool failure or accepted evidence. For fill-existing-placeholder, the emitted template reuses the existing pending sample id, the text output declares replacement write mode, and text/summary/JSON output route the operator to check_harness_placeholder_replacement.py <candidate-jsonl> before replacing the row; appending that line as a duplicate remains invalid. For append-new-pending-slot, text/summary/JSON output route the operator to check_harness_sample_append.py <candidate-jsonl> before appending a new pending row, including approved future-work gaps that now have a dedicated sample target. For review-existing-pending-slot, the emitted template is an outcome candidate generated from the original pending row, the text output declares outcome candidate write mode, and text/summary/JSON output expose outcome_review_command and route the operator to check_harness_sample_outcome.py <candidate-jsonl> before changing outcome to accepted or rejected; this is outcome review, not sample acceptance or new evidence append. For review-upgrade-decision, text/summary/JSON output expose upgrade_decision_review_command, show next_evidence_needed in the Capture Checklist and Upgrade Decision Review tables, and route the operator to check_harness_upgrade_decision_candidate.py <candidate-jsonl> before accepting a keep/promote/defer decision draft; after replacement, the full ledger still reruns check_harness_upgrade_decisions.py. This is decision review, not sample evidence. For define-contract-precondition, text/summary/JSON output expose contract_precondition_review_command and contract_blocker_state with missing ADR refs, sample collection boundary, next action, and review command, then route the operator to check_harness_future_work_contract_candidate.py <candidate-jsonl> before replacing a blocked future-work contract row; the full ledger still reruns check_harness_future_work_contracts.py after replacement. This is a contract precondition review, not sample approval. The area/priority/gap/ledger-action/pending-state/capture-gate/readiness filters can focus manual review lanes, append-new-pending-slot and fill-existing-placeholder lane-wide summaries, real-event preconditions such as requires-approved-remote-interop, requires-approved-bounded-incident, replace-placeholder-after-real-event, requires-security-workflow-event, requires-bounded-real-incident, requires-workflow-task-event, requires-cross-task-resume, requires-distinct-task-class-report, or requires-user-confirmed-high-impact-action, or readiness states such as needs-first-real-sample, needs-more-real-samples, or ready-for-upgrade-discussion without changing ledgers. The --summary output is compact and omits JSONL template bodies so CI can append it to the GitHub step summary while still showing target review commands, readiness metric/current-target, readiness metric delta when present, capture gate counts, readiness counts, a Capture Gates section, a Capture Checklist with bounded evidence fields and boundaries, dedicated append/replacement/outcome/upgrade-decision/contract-precondition review sections, contract blocker state, ledger action counts, and Pending Slot Blockers. CI appends the default summary plus active-area and active-priority focused summaries, append-new-pending-slot, fill-existing-placeholder, remote interop, approved bounded incident, placeholder replacement, security workflow event, bounded real incident, workflow task event, cross-task resume, distinct task-class local trace report, user-confirmed high-impact action, upgrade decision review, needs-first-real-sample, needs-more-real-samples, and ready-for-upgrade-discussion focused summaries to keep append targets, placeholder fills, ADR-017 remote interop capture, ADR-016 approved bounded cascade incident capture, security evidence capture, real red-team incident capture, workflow skill task capture, cross-task resume capture, distinct local trace task-class capture, user-confirmed high-impact action capture, ready-gap upgrade decision review, first-sample blockers, partial burn-in lanes, accepted-real/readiness metric mismatches, ready-readiness decision drafts, and keep-advisory next evidence visible. It does not write ledgers, accept samples, approve future-work sampling, or count templates as burn-in evidence."
+    },
+    {
+      "name": "check_harness_placeholder_replacement",
+      "purpose": "Validate that a completed sample JSON or one-record JSONL candidate replaces an existing pending placeholder without writing ledgers or accepting evidence.",
+      "path": "scripts/check_harness_placeholder_replacement.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_placeholder_replacement.py <candidate-jsonl>",
+      "inputs": [
+        "single JSON or one-record JSONL replacement candidate",
+        "pending sample slot inventory from scripts/harness_sample_slots.py",
+        "target checker routing from scripts/check_harness_sample_templates.py",
+        "bounded sample ledgers"
+      ],
+      "outputs": [
+        "stdout replacement review",
+        "optional JSON report",
+        "target placeholder ledger ref",
+        "current readiness, source metric, and current / target",
+        "current fill-existing-placeholder capture_gate and capture_gate_detail",
+        "current evidence_needed checklist, trigger, and boundary",
+        "lane-specific focused planner and intake commands with --ledger-action fill-existing-placeholder",
+        "review-ready state and blockers",
+        "next outcome review command after replacement",
+        "target checker errors",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --ledger-action fill-existing-placeholder"
+      ],
+      "notes": "This is a no-write replacement review gate. A candidate must match an existing pending placeholder sample id, still belong to the current fill-existing-placeholder lane, keep outcome=pending, pass the target sample checker, and become review-ready before an operator replaces the placeholder row. The report resolves the current collection item and echoes readiness, source_metric, current_to_target, capture_gate, capture_gate_detail, evidence_needed, trigger, boundary, and lane-specific focused planner/intake commands with --ledger-action fill-existing-placeholder from the queue rather than trusting the candidate to describe its own replacement lane, so reviewers can compare the completed row against the real-event precondition and the exact readiness metric before replacing the placeholder. Review-ready uses shared pending boundary blockers from harness_sample_slots.py, including no_external_claim, local_only, red-team boundary, and local trace no_network drift, so ambiguous pending rows remain placeholders until fixed. When the replacement review passes, the report points to check_harness_sample_outcome.py <candidate-jsonl> as the next separate review before outcome changes. It does not append rows, write ledgers, accept samples, or count the candidate as burn-in evidence."
+    },
+    {
+      "name": "check_harness_sample_append",
+      "purpose": "Validate that a completed sample JSON or one-record JSONL candidate is safe to append as a new pending row without writing ledgers or accepting evidence.",
+      "path": "scripts/check_harness_sample_append.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_append.py <candidate-jsonl>",
+      "inputs": [
+        "single JSON or one-record JSONL append candidate",
+        "current append-new-pending-slot queue from scripts/plan_harness_sample_collection.py",
+        "existing sample slot inventory from scripts/harness_sample_slots.py",
+        "target checker routing from scripts/check_harness_sample_templates.py",
+        "bounded sample ledgers"
+      ],
+      "outputs": [
+        "stdout append review",
+        "optional JSON report",
+        "target ledger and review command",
+        "current readiness, source metric, and current / target",
+        "current capture_gate and capture_gate_detail",
+        "current evidence_needed checklist, trigger, and boundary",
+        "lane-specific focused planner and intake commands with --ledger-action append-new-pending-slot",
+        "append review-ready state and blockers",
+        "next outcome review command after append",
+        "duplicate sample id findings",
+        "target checker errors",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_templates.py --ledger-action append-new-pending-slot"
+      ],
+      "notes": "This is a no-write append review gate. A candidate must belong to the current append-new-pending-slot lane, use a sample id that does not already exist in any sample ledger, keep outcome=pending, pass the target sample checker, and become review-ready before an operator appends it as a new pending row. The report resolves the current collection item and echoes readiness, source_metric, current_to_target, capture_gate, capture_gate_detail, evidence_needed, trigger, boundary, and lane-specific focused planner/intake commands with --ledger-action append-new-pending-slot from the queue rather than trusting the candidate to describe its own lane, so reviewers can compare the completed row against the real-event precondition and the exact readiness metric before appending. Review-ready rejects shared gap evidence with no_external_claim drift or real/local local_only mismatches, red-team pending samples with local_only/no_external_claim drift, local trace pending samples with no_network/local_only drift, and Stage Checkpoint cross-task resume drafts that still use the template checkpoint id before the row enters a ledger. When the append review passes, the report points to check_harness_sample_outcome.py <candidate-jsonl> as the next separate review before outcome changes. It does not write ledgers, replace placeholders, accept samples, or count the candidate as burn-in evidence."
+    },
+    {
+      "name": "check_harness_sample_outcome",
+      "purpose": "Validate that an existing review-ready pending sample row can change outcome to accepted or rejected without writing ledgers.",
+      "path": "scripts/check_harness_sample_outcome.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_sample_outcome.py <candidate-jsonl>",
+      "inputs": [
+        "single JSON or one-record JSONL outcome candidate",
+        "existing sample slot inventory from scripts/harness_sample_slots.py",
+        "current review-existing-pending-slot queue from scripts/plan_harness_sample_collection.py",
+        "target checker routing from scripts/check_harness_sample_templates.py",
+        "target review command routing from scripts/harness_sample_review_commands.py",
+        "bounded sample ledgers"
+      ],
+      "outputs": [
+        "stdout outcome review",
+        "optional JSON report",
+        "target pending row ledger ref",
+        "target pending review state",
+        "current review-existing-pending-slot ledger_action, readiness, source_metric, and current_to_target",
+        "current capture_gate and capture_gate_detail",
+        "current evidence_needed checklist, trigger, and boundary",
+        "lane-specific focused planner and intake commands",
+        "target checker errors",
+        "stable evidence field findings",
+        "burn-in counted flag",
+        "outcome change allowed flag",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --review-state review-ready --review-cards"
+      ],
+      "notes": "This is a no-write outcome review gate. A candidate must match exactly one existing pending sample id, target a review-ready pending row, still belong to the current review-existing-pending-slot lane, change outcome to accepted or rejected, keep the pending row schema, gap, and source type, keep sample boundary fields valid, keep stable evidence fields unchanged from the original pending ledger row, and pass the target sample checker. The report resolves the current collection item and echoes ledger_action, readiness, source_metric, current_to_target, capture_gate, capture_gate_detail, evidence_needed, trigger, boundary, and lane-specific focused planner/intake commands from the queue so reviewers can confirm the pending row is still in outcome-review scope before changing outcome. The focused planner command carries --ledger-action review-existing-pending-slot, and the focused intake command also carries --pending-state with-review-ready-pending so it does not fall through to the bundle default without-review-ready-pending scope. Direct placeholder-to-accepted changes are rejected. Outcome candidates with stable evidence field rewrites, no_external_claim, local_only, red-team boundary, or local trace no_network drift are rejected before ledger edits. It does not write ledgers, append evidence, replace placeholders, or accept samples itself; burn_in_counted is true only for accepted real evidence after the candidate passes review."
+    },
+    {
+      "name": "check_harness_pending_samples",
+      "purpose": "Summarize accepted, pending, and rejected JSONL sample records across harness burn-in ledgers, split accepted records by evidence class, classify pending rows as review-ready or placeholder, compare pending slots with the current collection queue, separate actionable sample gaps from contract-blocked, ready upgrade-decision, and local-only gaps, and emit next collection lane commands plus bounded next capture focus entries.",
+      "path": "scripts/check_harness_pending_samples.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py",
+      "inputs": [
+        "docs/ai/standards/pre-tool-use-preflight-samples.jsonl",
+        "docs/ai/standards/loop-scope-monitor-samples.jsonl",
+        "docs/ai/checkpoints/resume-samples.jsonl",
+        "docs/ai/standards/local-trace-summary-samples.jsonl",
+        "docs/ai/standards/task-profile-audit-sample.jsonl",
+        "docs/ai/security/agentic-red-team-samples.jsonl",
+        "docs/ai/standards/harness-sample-gap-evidence.jsonl",
+        "pending sample report builder from scripts/harness_pending_sample_report.py",
+        "pending review card helper from scripts/harness_pending_review_cards.py",
+        "next capture focus helper from scripts/harness_pending_capture_focus.py",
+        "collection lane command routing from scripts/harness_collection_lane_commands.py",
+        "sample review command routing from scripts/harness_sample_review_commands.py",
+        "collection queue from scripts/plan_harness_sample_collection.py"
+      ],
+      "outputs": [
+        "stdout pending-slot report",
+        "accepted evidence-class counts",
+        "accepted real, synthetic, local-replay, and local-only counts by gap",
+        "pending review-ready and placeholder counts by gap",
+        "placeholder review blockers for pending slots",
+        "queued and actionable ledger action counts and gap lists",
+        "actionable sample gap counts",
+        "actionable without review-ready pending counts and lists",
+        "contract-blocked, ready upgrade-decision, and local-only gap lists",
+        "ready upgrade-decision next evidence by gap from the current collection queue",
+        "per-gap contract_blocker_states with ADR refs, missing_adr_refs, sample_collection_boundary, next_action, and review_command",
+        "next collection lane commands for placeholder fills, new pending rows, ready-gap upgrade-decision reviews, and future-work contract preconditions",
+        "next capture focus entries with lane-specific focused planner, intake, lane review commands carrying current ledger_action, capture_gate/capture_gate_detail, evidence-needed checklist, pending slot refs, pending review blockers, per-entry readiness metric delta, area / priority / ledger-action / capture-gate / readiness filters, shown/available counts, area / priority / ledger-action / capture-gate / readiness bucket counts, configured limit, truncation flag, and hidden gap ids for capped output",
+        "placeholder replacement review command for fill-existing-placeholder lanes",
+        "pending append review command for append-new-pending-slot lanes",
+        "upgrade-decision review command for review-upgrade-decision lanes",
+        "outcome review command for review-ready pending lanes and cards",
+        "optional stdout pending review cards filtered by gap or review state with ledger_action, capture_gate/capture_gate_detail, trigger, and evidence-needed checklist",
+        "optional compact next capture focus cards filtered by gap, area, priority, ledger action, capture gate, or readiness with capture gate, evidence-needed checklist, and hidden gap ids when capped",
+        "explicit no-match message for empty filtered text output",
+        "explicit no-match message for empty filtered review-card output",
+        "optional JSON report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-limit 0",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-area agentic-red-team",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-priority P2",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-ledger-action append-new-pending-slot --capture-focus-limit 0",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-ledger-action fill-existing-placeholder",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-ledger-action fill-existing-placeholder --capture-focus-limit 0",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-approved-remote-interop",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-approved-bounded-incident",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate replace-placeholder-after-real-event",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-security-workflow-event",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-bounded-real-incident",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-workflow-task-event",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-cross-task-resume",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-distinct-task-class-report",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-gate requires-user-confirmed-high-impact-action",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-readiness needs-first-real-sample",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --capture-focus --capture-focus-readiness needs-more-real-samples",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --gap-id GAP-WORKFLOW-TASK-PROFILE-AUDIT --capture-focus",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --review-cards",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --gap-id GAP-GUARDRAIL-PREFLIGHT-WARNING --review-cards",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --review-state placeholder --review-cards",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --review-state review-ready --review-cards",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --gap-id GAP-DOES-NOT-EXIST",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --include-future --include-accepted",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_pending_samples.py --include-future --include-accepted --json"
+      ],
+      "notes": "This is an advisory inventory only. It separates accepted real samples from synthetic, local-replay, and local-only accepted records, marks pending rows as review-ready or placeholder, groups queued and actionable gaps by ledger action, and separates actionable sample gaps from future-work contract blockers, ready upgrade-decision gaps, and local-only evidence so queued-without-pending is not treated as a single collection state. Pending review blockers include no_external_claim drift, real/local local_only mismatches, red-team pending boundary drift, local trace no_network/local_only drift, and Stage Checkpoint cross-task resume template checkpoint drift so ambiguous pending rows remain placeholders instead of becoming outcome-review targets. Contract-blocked rows also expose contract_blocker_states from the future-work contract checker, including missing ADR refs, sample collection boundary, next action, and review command, so pending output stays machine-routable without approving sampling. Approved future-work gaps are counted as actionable sample gaps rather than contract blockers. Local-only accepted gaps stay under no-sample-collection and do not produce next collection lane commands. Ready-for-upgrade discussion gaps stay under review-upgrade-decision and route to decision review instead of append-new-pending-slot. Pending output also exposes ready_upgrade_decision_next_evidence_by_gap from the current collection queue so keep-advisory follow-up evidence for ready gaps is visible beside the pending accounting and lane command summary. It also reports actionable gaps without review-ready pending so placeholder rows remain visible as real-event capture targets, then emits next collection lane commands for placeholder fills, new pending rows, review-ready pending outcome review, ready-gap upgrade-decision review, and future-work contract preconditions when those lanes are in scope. It also emits a bounded next_capture_focus list for actionable gaps without review-ready pending so operators can start with lane-specific focused planner/intake/review commands carrying each entry's current ledger_action, capture_gate/capture_gate_detail preconditions, and an evidence_needed checklist instead of scanning the full queue, hand-writing a generic --gap-id scope, or opening the intake bundle first. Placeholder replacement focus entries also include pending_slot_refs and pending_review_blockers so the existing row to replace and its current blockers are visible without opening review cards. Focus entries with ledger accepted-real/readiness mismatches also include readiness_metric_delta so a standalone focus card cannot hide that accepted real ledger rows differ from the exact readiness source metric. JSON also includes next_capture_focus_area_filter, next_capture_focus_priority_filter, next_capture_focus_ledger_action_filter, next_capture_focus_capture_gate_filter, next_capture_focus_readiness_filter, next_capture_focus_count, next_capture_focus_available_count, next_capture_focus_limit, next_capture_focus_truncated, next_capture_focus_hidden_gap_ids, next_capture_focus_shown_area_counts, next_capture_focus_available_area_counts, next_capture_focus_shown_priority_counts, next_capture_focus_available_priority_counts, next_capture_focus_shown_ledger_action_counts, next_capture_focus_available_ledger_action_counts, next_capture_focus_shown_capture_gate_counts, next_capture_focus_available_capture_gate_counts, next_capture_focus_shown_readiness_counts, and next_capture_focus_available_readiness_counts so consumers can distinguish capped output from complete output, see active capture-focus filters, and see the exact gap ids plus area, priority, ledger-action, capture-gate, or readiness buckets hidden behind the cap; each next_capture_focus entry includes area, capture_gate, capture_gate_detail, readiness, readiness_metric_delta, evidence_needed, pending_slot_refs, and pending_review_blockers so JSON consumers get the roadmap area, real-event precondition, readiness state, accepted-real/readiness mismatch if present, bounded evidence checklist, and placeholder row refs and blockers for replacement lanes. The default capture focus limit is 5 entries; --capture-focus-limit 0 expands all matching actionable capture lanes while remaining read-only. The --capture-focus-area, --capture-focus-priority, --capture-focus-ledger-action, --capture-focus-gate, and --capture-focus-readiness filters narrow only the next_capture_focus selection/card rendering, not the broader pending accounting or queue totals. The --capture-focus mode prints compact read-only focus cards with roadmap area, target artifact, target checker, planner, intake, lane review, capture gate, readiness metric delta when present, evidence needed checklist, pending refs, pending blockers, trigger, boundary fields, shown/available focus count, area / priority / ledger-action / capture-gate / readiness bucket counts, focus limit, truncation status, hidden gap ids, and active area / priority / ledger-action / capture-gate / readiness filters; empty focus scopes print an explicit no-match message. The fill-existing-placeholder lane and placeholder review cards route operators to check_harness_placeholder_replacement.py <candidate-jsonl> before replacing a row. The append-new-pending-slot lane routes operators to check_harness_sample_append.py <candidate-jsonl> before appending a new pending row. The review-upgrade-decision lane routes operators through focused planner/intake output, check_harness_upgrade_decision_candidate.py <candidate-jsonl>, and check_harness_upgrade_decisions.py before accepting keep/promote/defer decisions. Review-ready pending lanes and cards route operators to check_harness_sample_outcome.py <candidate-jsonl> before changing outcome to accepted or rejected. Review cards can be focused by gap id or review state and bind pending slots to checker commands, evidence class, review state, review blockers, ledger_action, capture_gate/capture_gate_detail, trigger, evidence_needed checklist, replacement review commands, outcome review commands, and readiness so placeholder card output includes the real-event precondition without opening capture focus. CI uses the future/local-inclusive markdown plus JSON report, default, full-expansion, active-area capture focus, active-priority capture focus, append-new-pending-slot capture focus, fill-existing-placeholder capture focus, remote-interop capture focus, approved-bounded-incident capture focus, placeholder-replacement capture focus, security-workflow-event capture focus, bounded-real-incident capture focus, workflow-task-event capture focus, cross-task-resume capture focus, distinct-task-class-report capture focus, user-confirmed-high-impact-action capture focus, needs-first-real-sample, and needs-more-real-samples capture focus cards, and placeholder review cards for the GitHub step summary without changing ledgers. Empty filtered text output and empty filtered card sets print explicit no-match messages, but the script does not collect samples, accept pending slots, append evidence, approve future-work sampling, or upgrade any check."
+    },
+    {
+      "name": "check_harness_future_work_contracts",
+      "purpose": "Validate future-work gap contract preconditions and bounded sample-collection approvals before any real future-work sample collection is routed.",
+      "path": "scripts/check_harness_future_work_contracts.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_future_work_contracts.py",
+      "inputs": [
+        "docs/ai/standards/harness-future-work-contracts.jsonl",
+        "future-work gaps from scripts/collect_harness_sample_gaps.py"
+      ],
+      "outputs": [
+        "stdout future-work contract report",
+        "optional JSON report",
+        "per-gap contract_states with ADR refs, missing_adr_refs, sample_collection_boundary, next_action, and review_command",
+        "duplicate future-work gap contract findings",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_future_work_contracts.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_future_work_contracts.py --json"
+      ],
+      "notes": "This is an advisory precondition check only. CI writes markdown plus JSON contract output and appends the contract precondition report to the GitHub step summary. JSON exposes per-gap contract_states so operators can see which future-work gaps are blocked by missing ADR refs, which decision fields must be covered, the sample collection boundary, the next action, and the review command. The checker rejects duplicate gap_id rows so contract drafts replace the existing row instead of being appended as a second contract for the same gap. Any approved-for-sampling row must reference an existing adopted repo ADR, and that ADR must mention the gap_id, contract id, auth_model, endpoint_or_authority_scope, redaction_or_boundary_model, and cost_or_stop_boundary before sampling can be considered approved. Approval only opens the bounded pending-sample path; it does not prove remote interop, collect evidence, accept samples, or upgrade any check."
+    },
+    {
+      "name": "check_harness_future_work_contract_candidate",
+      "purpose": "Validate a blocked future-work contract candidate before replacing a contract row without writing ledgers or collecting samples.",
+      "path": "scripts/check_harness_future_work_contract_candidate.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_future_work_contract_candidate.py <candidate-jsonl>",
+      "inputs": [
+        "single JSON or one-record JSONL future-work contract candidate",
+        "current future-work contract ledger from docs/ai/standards/harness-future-work-contracts.jsonl",
+        "current define-contract-precondition queue from scripts/plan_harness_sample_collection.py, which may be empty when all current future-work contracts are approved",
+        "current queue context helper from scripts/harness_future_work_contract_context.py",
+        "future-work contract checker from scripts/check_harness_future_work_contracts.py"
+      ],
+      "outputs": [
+        "stdout candidate review report",
+        "optional JSON report",
+        "target current contract row and status",
+        "candidate sample_collection_allowed and missing_adr_refs flags",
+        "current queue ledger_action, readiness, source_metric, and current_to_target",
+        "current capture_gate and capture_gate_detail",
+        "current evidence_needed, trigger, and boundary",
+        "lane-specific focused planner and intake commands",
+        "next full contract audit command",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_future_work_contract_candidate.py <candidate-jsonl>"
+      ],
+      "notes": "This is a no-write contract candidate review gate. A candidate must pass the future-work contract schema rules, target a current future-work define-contract-precondition gap when such a blocked lane exists, and reuse the existing contract id when a contract row already exists, so operators replace the row instead of appending a duplicate gap contract. The report resolves the current collection item and echoes ledger_action, readiness, source_metric, current_to_target, capture_gate, capture_gate_detail, evidence_needed, trigger, boundary, and lane-specific focused planner/intake commands from the queue rather than trusting the candidate to describe its own contract lane; this also makes approved rows that now route to append-new-pending-slot visibly stale for contract-candidate review without sending reviewers to an empty generic intake scope. If the candidate requests approved-for-sampling, it must pass the same existing adopted ADR coverage checks for gap_id, contract id, auth_model, endpoint_or_authority_scope, redaction_or_boundary_model, and cost_or_stop_boundary. Approved rows that have left the contract-precondition lane remain covered by the full contract checker instead of this replacement gate, and the current define-contract-precondition queue may be empty when all current future-work contracts are approved. Passing this review does not write ledgers, collect samples, accept evidence, or prove remote interop; after replacement, the full check_harness_future_work_contracts.py audit still has to pass."
+    },
+    {
+      "name": "check_harness_upgrade_decisions",
+      "purpose": "Validate ready-for-upgrade-discussion harness gaps have bounded keep/promote/defer decisions and explicit next evidence needs without writing ledgers or upgrading checks.",
+      "path": "scripts/check_harness_upgrade_decisions.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_upgrade_decisions.py",
+      "inputs": [
+        "docs/ai/standards/harness-upgrade-decisions.jsonl",
+        "readiness accounting from scripts/check_harness_burn_in_readiness.py"
+      ],
+      "outputs": [
+        "stdout upgrade decision audit",
+        "optional JSON report",
+        "ready gap ids and decided ready gap ids",
+        "missing and extra upgrade decision gap ids",
+        "decision counts by decision",
+        "next evidence needed by ready gap",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_upgrade_decisions.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_upgrade_decisions.py --json"
+      ],
+      "notes": "This is an advisory decision audit only. It requires every ready-for-upgrade-discussion gap to have a bounded keep/promote/defer row, verifies source metric, accepted count, and upgrade target against the current readiness snapshot, rejects duplicate or extra gap decisions, requires evidence_refs to be existing repo-relative paths, allows markdown anchors, pytest node ids, and JSONL line selectors only when the underlying path exists, forbids local runtime references, and requires next_evidence_needed so keep-advisory follow-up evidence is machine-readable instead of buried in rationale. Text and JSON output expose next evidence needed by ready gap for operator handoff. The checker does not write ledgers, create ADRs, collect samples, accept evidence, or upgrade any check."
+    },
+    {
+      "name": "check_harness_upgrade_decision_candidate",
+      "purpose": "Validate an upgrade-decision candidate before replacing a decision row without writing ledgers or upgrading checks.",
+      "path": "scripts/check_harness_upgrade_decision_candidate.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_harness_upgrade_decision_candidate.py <candidate-jsonl>",
+      "inputs": [
+        "single JSON or one-record JSONL upgrade-decision candidate",
+        "current upgrade decision ledger from docs/ai/standards/harness-upgrade-decisions.jsonl",
+        "current review-upgrade-decision queue from scripts/plan_harness_sample_collection.py",
+        "current queue context helper from scripts/harness_upgrade_decision_context.py",
+        "upgrade decision checker from scripts/check_harness_upgrade_decisions.py"
+      ],
+      "outputs": [
+        "stdout candidate review report",
+        "optional JSON report",
+        "target current decision row and decision",
+        "candidate readiness snapshot counts",
+        "current review-upgrade-decision ledger_action, readiness, source_metric, and current_to_target",
+        "current capture_gate and capture_gate_detail",
+        "current evidence_needed, trigger, and boundary",
+        "lane-specific focused planner and intake commands",
+        "candidate next evidence needed list",
+        "next full upgrade decision audit command",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_harness_upgrade_decision_candidate.py <candidate-jsonl>"
+      ],
+      "notes": "This is a no-write upgrade decision candidate review gate. A candidate must pass the upgrade decision schema rules, include next_evidence_needed, target a current review-upgrade-decision gap, match the current readiness snapshot counts, and reuse the existing decision id when a decision row already exists, so operators replace the row instead of appending a duplicate gap decision. The report resolves the current collection item and echoes ledger_action, readiness, source_metric, current_to_target, capture_gate, capture_gate_detail, evidence_needed, trigger, boundary, and lane-specific focused planner/intake commands with --ledger-action review-upgrade-decision from the queue rather than trusting the candidate to describe its own ready-gap lane or using a generic intake scope that returns no ready-gap decision rows. Passing this review does not write ledgers, upgrade checks, create ADRs, or collect samples; after replacement, the full check_harness_upgrade_decisions.py audit still has to pass."
+    },
+    {
+      "name": "check_workspace_sandbox",
+      "purpose": "Validate the repo-local workspace sandbox and rehydration manifest without claiming external sandbox provider support.",
+      "path": "scripts/check_workspace_sandbox.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_workspace_sandbox.py",
+      "inputs": [
+        "docs/ai/standards/workspace-sandbox-manifest.toml",
+        "repository path policy"
+      ],
+      "outputs": [
+        "stdout report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_workspace_sandbox.py",
+        ".codex/hooks/run_with_repo_python.sh tests/test_workspace_sandbox.py"
+      ],
+      "notes": "This is a local contract checker. It does not create a native sandbox, call OpenAI, export OTLP, or implement MCP/A2A."
+    },
+    {
+      "name": "check_burn_in_ledger",
+      "purpose": "Validate that blocking-candidate checks have burn-in ledger rows with sample, false-positive, repair-path, cost, decision evidence, and upgrade-decision consistency.",
+      "path": "scripts/check_burn_in_ledger.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_burn_in_ledger.py",
+      "inputs": [
+        "docs/ai/check-registry.md",
+        "docs/ai/check-burn-in-ledger.md"
+      ],
+      "outputs": [
+        "stdout report with decision counts, remaining sample slots, checks needing samples, and upgrade-eligible checks",
+        "optional JSON report",
+        "per-check structured rows with accepted_samples, sample_target, remaining_samples, evidence_refs, current_decision, next_evidence, repair_path, cost, false_positives, upgrade_eligible, and upgrade_review_needed",
+        "upgrade_review_needed_checks for 2/2 keep-candidate rows that still need bounded upgrade decision review",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_burn_in_ledger.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_burn_in_ledger.py --json"
+      ],
+      "notes": "This checker validates evidence shape and upgrade-decision consistency only. CI writes markdown plus JSON ledger output and appends the ledger audit to the GitHub step summary. Markdown and JSON now expose decision_counts, total_remaining_samples, checks_needing_samples, upgrade_eligible_checks, upgrade_review_needed_checks, and per-check rows carrying accepted_samples, sample_target, remaining_samples, evidence_refs, current_decision, next_evidence, repair_path, cost, false_positives, upgrade_eligible, and upgrade_review_needed so blocking-candidate calibration can be routed without manually parsing the ledger table. Accepted samples greater than zero must carry existing repo-relative evidence_refs; markdown anchors, pytest node ids, and JSONL line selectors are allowed when the underlying path exists. 2/2 keep-candidate rows must route Next evidence to upgrade decision review. upgrade_eligible only means the sample target is met; it does not generate samples, upgrade checks, or block checks by itself."
+    },
+    {
+      "name": "check_agent_run_provenance",
+      "purpose": "Validate local-first agent-run provenance records, authority boundaries, validation evidence, and claim-honesty fields.",
+      "path": "scripts/check_agent_run_provenance.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_agent_run_provenance.py",
+      "inputs": [
+        "docs/ai/standards/agent-run-provenance-sample.jsonl",
+        "docs/ai/tool-contracts/contracts.json",
+        "repository evidence refs"
+      ],
+      "outputs": [
+        "stdout provenance audit",
+        "optional JSON report",
+        "referenced tool contract list",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_agent_run_provenance.py",
+        "python3 tests/test_agent_run_provenance.py"
+      ],
+      "notes": "This checker is local-first. It validates repo evidence, REQ/WS bindings or explicit unbound state, authority/canonical-write claims, validation commands, and claim boundaries. It forbids raw .codex/runtime references and does not treat GitHub Copilot cloud agent tasks, hosted traces, MCP/A2A interop, OpenAI sandbox, or GitHub plan upgrades as current provenance sources."
+    },
+    {
+      "name": "check_ci_agent_contract",
+      "purpose": "Validate advisory ci-agent-contract/v1 records for PR-only, read-only CI agent boundaries without creating a real agent workflow.",
+      "path": "scripts/check_ci_agent_contract.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_ci_agent_contract.py",
+      "inputs": [
+        "docs/ai/standards/ci-agent-contract.sample.jsonl",
+        "docs/ai/tool-contracts/contracts.json",
+        "repository evidence refs"
+      ],
+      "outputs": [
+        "stdout CI agent contract audit",
+        "optional JSON report",
+        "referenced tool contract list",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_ci_agent_contract.py",
+        "python3 tests/test_ci_agent_contract.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "advisory-contract-validator",
+      "sandbox_requirement": "none",
+      "notes": "This checker is advisory. It requires pull_request-only triggers, forbids pull_request_target, secrets, OIDC, repository writes, PR comments, labels, merge, release, deploy, and external-send capabilities, and requires claim boundaries that avoid hosted/cloud-agent execution or remote enforcement claims. It does not create or prove any CI agent workflow."
+    },
+    {
+      "name": "check_external_harness_decisions",
+      "purpose": "Validate source-backed bounded external harness decision records for remote trace, external eval/sandbox, MCP/A2A, and CI agent workflow choices.",
+      "path": "scripts/check_external_harness_decisions.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_external_harness_decisions.py",
+      "inputs": [
+        "docs/ai/standards/external-harness-decisions.jsonl",
+        "docs/ai/tool-contracts/contracts.json",
+        "repository evidence refs"
+      ],
+      "outputs": [
+        "stdout external harness decision audit",
+        "optional JSON report",
+        "active decision area list",
+        "referenced tool contract list",
+        "source evidence count",
+        "local upgrade scope list",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_external_harness_decisions.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "bounded-decision-validator",
+      "sandbox_requirement": "none",
+      "notes": "This checker audits active decisions to keep remote trace, external eval/sandbox, MCP/A2A, and CI agent workflow work source-backed and bounded. It requires HTTPS first-party source evidence with positive local signals, local upgrade scopes, and no-claim flags for hosted trace/eval, verified remote without operator review, native sandbox, MCP/A2A runtime, real CI agent workflow, and external effects without explicit confirmation. It does not send network probes, install eval tools, create MCP/A2A runtime code, or create GitHub agent workflows."
+    },
+    {
+      "name": "run_sandboxed_command",
+      "purpose": "Run an argv-only command through an opt-in local execution policy wrapper with preflight-risk refusal and bounded runtime artifacts.",
+      "path": "scripts/run_sandboxed_command.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/run_sandboxed_command.py -- python3 --version",
+      "inputs": [
+        "argv command after --",
+        ".codex/hooks/preflight_risk_catalog.py",
+        "current process environment allowlist"
+      ],
+      "outputs": [
+        "stdout markdown run report",
+        ".codex/runtime/tool-outputs/*.log",
+        ".codex/runtime/tool-outputs/*.stdout.log",
+        ".codex/runtime/tool-outputs/*.stderr.log",
+        ".codex/runtime/tool-outputs/*.meta.json",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo",
+        "write_runtime"
+      ],
+      "permissions": [
+        "read-repo",
+        "write-runtime",
+        "execute-local-command"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "assistive",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/run_sandboxed_command.py -- python3 --version",
+        "python3 -m unittest tests.test_execution_sandbox_wrapper",
+        "python3 tests/test_pre_tool_use_preflight.py"
+      ],
+      "local_vs_remote": "local-only",
+      "trust_level": "policy-wrapper",
+      "sandbox_requirement": "argv-only local wrapper; not a native OS sandbox",
+      "dangerous_flags": [
+        "--human-confirmation-ref",
+        "command after --"
+      ],
+      "notes": "The wrapper enforces argv-only shell=false execution from repo root, a reduced environment allowlist, timeout, bounded raw artifacts, metadata with native_sandbox=false, and refusal for destructive, external-send, externally visible, or sensitive-output findings unless a human confirmation reference is supplied. It is not a native sandbox, not an execution engine, and not proof that all shell scripts or subprocesses are isolated."
+    },
+    {
+      "name": "check_tool_contracts",
+      "purpose": "Validate the standard tool contract registry without executing registered tools.",
+      "path": "scripts/check_tool_contracts.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_tool_contracts.py",
+      "inputs": [
+        "docs/ai/tool-contracts/contracts.json",
+        "repository tool paths"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON report",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_tool_contracts.py"
+      ]
+    },
+    {
+      "name": "check_burn_in_upgrade_decisions",
+      "purpose": "Validate bounded upgrade decisions for blocking-candidate checks that reached 2/2 samples but remain keep-candidate.",
+      "path": "scripts/check_burn_in_upgrade_decisions.py",
+      "command": ".codex/hooks/run_with_repo_python.sh scripts/check_burn_in_upgrade_decisions.py",
+      "inputs": [
+        "docs/ai/check-burn-in-ledger.md",
+        "docs/ai/standards/check-burn-in-upgrade-decisions.jsonl"
+      ],
+      "outputs": [
+        "stdout report",
+        "optional JSON report",
+        "upgrade_review_needed_checks and decided checks",
+        "missing and extra upgrade decision checks",
+        "decision counts and next evidence needed by check",
+        "process exit code"
+      ],
+      "side_effects": [
+        "read_repo"
+      ],
+      "permissions": [
+        "read-repo"
+      ],
+      "timeout_seconds": 30,
+      "destructive": false,
+      "externally_visible": false,
+      "automation_mode": "ci",
+      "verification_commands": [
+        ".codex/hooks/run_with_repo_python.sh scripts/check_burn_in_upgrade_decisions.py",
+        ".codex/hooks/run_with_repo_python.sh scripts/check_burn_in_upgrade_decisions.py --json",
+        "python3 tests/test_change_triggered_followups.py"
+      ],
+      "notes": "This checker is a no-write decision audit for blocking-candidate checks whose sample target is met while the current decision remains keep-candidate. CI writes markdown plus JSON decision-audit output and appends it to the GitHub step summary. It compares docs/ai/standards/check-burn-in-upgrade-decisions.jsonl against check_burn_in_ledger upgrade_review_needed_checks, validates bounded decision records, rejects stale accepted_samples/sample_target/current_decision_at_review snapshots, rejects duplicate checks, requires evidence_refs to be existing repo-relative paths, allows markdown anchors, pytest node ids, and JSONL line selectors only when the underlying path exists, and forbids local runtime references. It records keep/ready/promote/demote decisions for review; it does not change check levels, write ADRs, collect samples, or make checks blocking."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Optional compatibility dependency for Python < 3.11.
+# Bootstrap treats dependency installation as best-effort by default
+# so offline repos can still finish initialization.
+tomli>=2,<3; python_version < "3.11"
+ruff==0.15.12

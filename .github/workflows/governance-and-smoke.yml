@@ -1,0 +1,154 @@
+name: Governance And Smoke
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  governance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install Python harness dependencies
+        run: python3 -m pip install -r .codex/requirements.txt
+
+      - name: Check whitespace errors
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git diff --check "origin/${BASE_REF}...HEAD"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            git diff --check "${BEFORE_SHA}...HEAD"
+          elif git rev-parse --verify HEAD^ >/dev/null 2>&1; then
+            git diff --check "HEAD^...HEAD"
+          else
+            git diff --check
+          fi
+
+      - name: Run Ruff checks
+        run: python3 -m ruff check .codex/hooks scripts tests
+
+      - name: Check hook config sync
+        run: python3 scripts/sync_hooks_config.py --check
+
+      - name: Add advisory follow-up summary for PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python3 scripts/check_change_triggered_followups.py --base "origin/${{ github.base_ref }}" --markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Add branch hygiene summary for PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/check_branch_hygiene.py --markdown --strict --current-pr "${{ github.event.pull_request.number }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Add advisory follow-up summary for main push
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        continue-on-error: true
+        run: python3 scripts/check_change_triggered_followups.py --base "${{ github.event.before }}" --markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Add branch hygiene summary for main push
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/check_branch_hygiene.py --markdown --strict | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Add advisory follow-up note for merge queue
+        if: github.event_name == 'merge_group'
+        run: |
+          {
+            echo "### Change-triggered follow-up suggestions"
+            echo ""
+            echo "Merge queue runs keep the blocking gates. Changed-file advisory summaries are generated on pull_request and main push events."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check PR touch conflicts
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check_pr_touch_conflicts.py --current-pr "${{ github.event.pull_request.number }}" --strict-high-risk
+
+      - name: Run unit tests when present
+        run: |
+          if [ -d tests ]; then
+            python3 -m unittest discover -s tests
+          else
+            echo "No tests directory in this starter-derived project yet."
+          fi
+
+      - name: Run AI governance checks
+        run: python3 scripts/check_ai_governance.py
+
+      - name: Run context budget gate
+        run: python3 scripts/check_context_budget.py
+
+      - name: Run code shape checks
+        run: python3 scripts/check_code_shape.py --all
+
+      - name: Run requirements shape checks
+        run: python3 scripts/check_requirements_shape.py
+
+      - name: Run hook and config contract checks
+        run: |
+          python3 scripts/check_config_contract.py
+          python3 scripts/check_env_template_sync.py --warning-only
+
+      - name: Run agentic starter checks
+        run: |
+          python3 scripts/check_agent_trace_schema.py
+          python3 scripts/check_agent_eval_dataset.py
+          python3 scripts/check_task_outcome_eval_dataset.py
+          python3 scripts/run_task_outcome_eval_dataset.py --dry-run
+          python3 scripts/check_agent_productization_readiness.py
+          python3 scripts/check_tool_contracts.py
+
+      - name: Run repo skill discoverability check
+        run: python3 scripts/check_repo_skills.py
+
+      - name: Run skill catalog checks
+        run: python3 scripts/check_skill_catalog.py
+
+  windows-hook-runtime:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Run PowerShell hook runner governance check
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .codex/hooks/run_hook.ps1 stop_ai_docs_check.py
