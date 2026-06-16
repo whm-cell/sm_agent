@@ -240,3 +240,32 @@ export type FavoriteUpsertRequest = {
 export type FavoriteDeleteRequest = {
   itemId: string;
 };
+
+export type FavoritesExportSummary = {
+  exported: number;
+};
+
+export type FavoritesExportState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  payload: string;
+  summary: FavoritesExportSummary;
+};
+
+export type FavoritesImportRequest = {
+  payload: string;
+};
+
+export type FavoritesImportSummary = {
+  created: number;
+  updated: number;
+  skippedMissingCatalog: number;
+  skippedDuplicate: number;
+};
+
+export type FavoritesImportState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  summary: FavoritesImportSummary;
+  favorites: FavoritesState;
+};

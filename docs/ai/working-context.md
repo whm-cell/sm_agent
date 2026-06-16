@@ -23,13 +23,13 @@
 - Harness、PRD traceability、`REQDOC-001/002`、product standards 和 ADR-001/002/003 已落地。
 - `REQ-001 / WS-01 / STAGE-00` 与 `REQ-002 / WS-02 / STAGE-01` 已完成：Tauri/Svelte/Rust shell、backend-owned SQLite、settings、sources/catalog/favorites/activity 和 redaction fixtures。
 - `REQ-003 / WS-03 / STAGE-02` 已完成：local/custom/Official/GitHub source sync、TTL/stale/force refresh cache、cached `catalog_search/catalog_get`、URL/SSRF fixtures、GitHub duplicate-upsert fixture、Discover sync/search/detail/favorite/filter/sort/refresh bridge 已落地。
-- `REQ-004 / WS-04 / STAGE-03` 已启动：Favorites 备注/标签编辑闭环已完成；下一步优先设计 Favorites JSON 导入导出的 typed backend boundary，再做 Dashboard 缓存数据串联和详情信息密度。
+- `REQ-004 / WS-04 / STAGE-03` 已启动：Favorites 备注/标签编辑闭环与 JSON payload-only 导入导出已完成；下一步优先串联 Dashboard 缓存数据，再做详情信息密度。
 
 ## 当前活跃队列
 
-1. 继续 `REQ-004 / WS-04 / STAGE-03`，下一切片建议做 Favorites JSON 导入导出 typed backend boundary。
-2. Favorites JSON 导入导出必须明确 validation、dedupe、redaction、side-effect class、Activity 事件和 conflict 策略；frontend 不得任意读写文件或 external fetch。
-3. Dashboard 缓存数据串联和 Detail 信息密度排在 import/export 之后；FTS/ranking、JobRunner streaming/cancellation 和 scheduled sync 仍留给后续切片。
+1. 继续 `REQ-004 / WS-04 / STAGE-03`，下一切片建议做 Dashboard 本地缓存摘要串联。
+2. Dashboard 先复用已有 typed backend summaries 和 local SQLite/cache 状态；不要引入外部网络请求、health/version job 或 AI explain。
+3. Detail 信息密度排在 Dashboard 缓存摘要之后；FTS/ranking、JobRunner streaming/cancellation 和 scheduled sync 仍留给后续切片。
 
 ## 当前风险与阻塞
 
@@ -64,6 +64,7 @@
 - STAGE-02 产品验证新增 Discover Playwright smoke：detail/favorite/filter/sort/refresh、Esc、1280px/390px 无水平溢出和 console error 0。
 - STAGE-02 adapter 验证覆盖 Official/GitHub parser、network gates、URL normalization、fetch/cache、TTL/stale/force refresh、redirect recheck、response cap 和重复 sync 不重复显示。
 - STAGE-03 第一切片已完成 Favorites note/tags 编辑闭环：Favorites saved list 和 Discover detail drawer 共享 store draft/action，Rust reopen fixture 覆盖重启持久化，Playwright smoke 验证 1280px/390px 无水平溢出且无 Svelte runtime console error。
+- STAGE-03 第二切片已完成 Favorites JSON payload-only 导入导出：`favorites_export_json` read-only，`favorites_import_json` local-write，import 具备 schema/version/size/count validation、dedupe、missing catalog skip、existing overwrite、sensitive note/tag rejection 和 `favorites_imported` Activity。
 
 ## 更新规则
 

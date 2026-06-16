@@ -28,7 +28,7 @@ git diff --check
 | STAGE-00 | app skeleton starts; `dashboard_summary()` mock command returns typed response; app shell screenshot/smoke; no shell plugin unless ADR-backed | passed |
 | STAGE-01 | SQLite migration repeatability; settings/source/catalog/favorite persistence; future-stage reference tables; settings corrupt fail-closed; redaction unit tests; keyring/reference-only secret storage review | passed |
 | STAGE-02 | adapter parse tests; local skill scan fixture; duplicate sync and GitHub duplicate-upsert fixtures; custom JSON invalid fixture; Official/GitHub bounded parser fixtures; custom JSON / Official Registry / GitHub Repository fetch/cache/TTL/stale/force-refresh fake transport fixtures; offline cache search; Discover sync/search/detail/favorite/filter/sort/refresh bridge smoke; responsive layout smoke; SSRF/URL fixtures; stale fallback age summary test | passed |
-| STAGE-03 | frontend search/filter/favorite smoke; keyboard/drawer behavior; Favorites note/tag persistence; JSON import/export; Dashboard cached data; screenshot review; no raw HTML/external fetch/tracking audit | partial; Favorites note/tag editing loop passed |
+| STAGE-03 | frontend search/filter/favorite smoke; keyboard/drawer behavior; Favorites note/tag persistence; JSON import/export; Dashboard cached data; screenshot review; no raw HTML/external fetch/tracking audit | partial; Favorites note/tag editing and JSON import/export passed |
 | STAGE-04 | JobRunner event tests; cancellation tests; duplicate job behavior; event output cap; health/version fake adapter tests | planned |
 | STAGE-05 | AI explain redaction tests; prompt-boundary tests; risk scanner fixtures; provider key not returned to frontend; MVP acceptance checklist | planned |
 
@@ -64,6 +64,8 @@ STAGE-01 已落地命令：
 - STAGE-02 Discover browser smoke：open `http://127.0.0.1:5173/`, navigate to Discover, verify Sources panel, Catalog Search, detail panel, favorite/remove bridge, favorite/source-kind/metadata-key filters, sort control, network-capable source Refresh entry, Seed defaults, Search, backend-required sync error in browser preview, and no horizontal overflow at default 1280px and 390px viewport.
 - STAGE-03 Favorites note/tag tests：`cargo test --manifest-path src-tauri/Cargo.toml favorites::tests` covers favorite CRUD, validation, secret rejection and SQLite reopen persistence for note/tags.
 - STAGE-03 Favorites note/tag browser smoke：open `http://127.0.0.1:5173/`, navigate to Favorites, seed sample catalog, save favorite with note/tags, edit saved favorite metadata, edit same favorite from Discover detail drawer, verify state sync, and check no horizontal overflow at 1280px and 390px viewport.
+- STAGE-03 Favorites JSON tests：`cargo test --manifest-path src-tauri/Cargo.toml favorites::tests` covers export/import payload schema, import create/update, duplicate skip, missing catalog skip and secret-like note rejection.
+- STAGE-03 Favorites JSON browser smoke：open `http://127.0.0.1:5173/`, navigate to Favorites, seed sample catalog, save favorite, export JSON, remove favorite, import the exported payload, verify import summary and Activity, and check no horizontal overflow at 1280px and 390px viewport.
 - Rust clippy with warnings denied when stable
 - storage/settings migration smoke
 - adapter/indexing fixtures

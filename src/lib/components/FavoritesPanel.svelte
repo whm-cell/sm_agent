@@ -1,15 +1,18 @@
 <script lang="ts">
-  import { Bookmark, Database, Save, Trash2 } from '@lucide/svelte';
+  import { Bookmark, Database, Download, Save, Trash2, Upload } from '@lucide/svelte';
   import StatusBadge from '$lib/components/StatusBadge.svelte';
   import {
+    exportFavoritesJson,
     favoriteDraftForItem,
     favoriteForItem,
     favoritesStore,
+    importFavoritesJson,
     loadFavoritesWorkspace,
     removeFavorite,
     saveFavorite,
     seedSampleCatalog,
-    setFavoriteDraft
+    setFavoriteDraft,
+    setFavoritesImportPayload
   } from '$lib/stores/favorites.svelte';
   import type { CatalogItemRecord } from '$lib/types/ipc';
 
@@ -188,6 +191,61 @@
         </div>
       {/if}
     </section>
+
+    <section class="transfer-panel" aria-label="Favorites JSON import export">
+      <div class="panel-title">
+        <Download size={16} aria-hidden="true" />
+        <h3>JSON Transfer</h3>
+      </div>
+
+      <div class="transfer-grid">
+        <div class="transfer-column">
+          <div class="transfer-heading">
+            <h4>Export</h4>
+            <button type="button" onclick={() => exportFavoritesJson()} disabled={favoritesStore.saving}>
+              <Download size={16} aria-hidden="true" />
+              Export JSON
+            </button>
+          </div>
+          <label>
+            <span>Payload</span>
+            <textarea
+              readonly
+              rows="8"
+              value={favoritesStore.exportPayload}
+              placeholder="Exported favorites JSON"
+            ></textarea>
+          </label>
+        </div>
+
+        <div class="transfer-column">
+          <div class="transfer-heading">
+            <h4>Import</h4>
+            <button type="button" onclick={() => importFavoritesJson()} disabled={favoritesStore.saving}>
+              <Upload size={16} aria-hidden="true" />
+              Import JSON
+            </button>
+          </div>
+          <label>
+            <span>Payload</span>
+            <textarea
+              rows="8"
+              value={favoritesStore.importPayload}
+              placeholder="Paste favorites JSON"
+              oninput={(event) => setFavoritesImportPayload(event.currentTarget.value)}
+            ></textarea>
+          </label>
+          {#if favoritesStore.importSummary}
+            <div class="import-summary" aria-label="Import summary">
+              <code>created {favoritesStore.importSummary.created}</code>
+              <code>updated {favoritesStore.importSummary.updated}</code>
+              <code>missing {favoritesStore.importSummary.skippedMissingCatalog}</code>
+              <code>duplicate {favoritesStore.importSummary.skippedDuplicate}</code>
+            </div>
+          {/if}
+        </div>
+      </div>
+    </section>
   {/if}
 </section>
 
@@ -230,6 +288,13 @@
     font-weight: 700;
   }
 
+  h4 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
   .panel-heading p,
   .item-main p,
   .meta-row,
@@ -248,6 +313,7 @@
   .summary-grid article,
   .catalog-row,
   .favorite-list,
+  .transfer-panel,
   .panel,
   .error-panel,
   .empty-row {
@@ -363,6 +429,39 @@
     padding: 16px;
   }
 
+  .transfer-panel {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .transfer-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .transfer-column {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .transfer-heading,
+  .import-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .transfer-heading {
+    justify-content: space-between;
+  }
+
+  .import-summary {
+    flex-wrap: wrap;
+  }
+
   .saved-favorites {
     display: grid;
     gap: 0;
@@ -409,7 +508,8 @@
   @media (max-width: 1200px) {
     .summary-grid,
     .catalog-row,
-    .saved-row {
+    .saved-row,
+    .transfer-grid {
       grid-template-columns: 1fr;
     }
   }

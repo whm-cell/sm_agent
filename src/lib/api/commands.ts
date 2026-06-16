@@ -8,6 +8,9 @@ import type {
   CatalogState,
   DashboardSummary,
   FavoriteDeleteRequest,
+  FavoritesExportState,
+  FavoritesImportRequest,
+  FavoritesImportState,
   FavoriteUpsertRequest,
   FavoritesState,
   SourceCreateRequest,
@@ -449,6 +452,127 @@ export async function favoritesDelete(
     ok: true,
     sideEffect: 'localWrite',
     data: browserPreviewFavorites
+  };
+}
+
+export async function favoritesExportJson(): Promise<CommandResponse<FavoritesExportState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<FavoritesExportState>>('favorites_export_json');
+  }
+
+  const payload = JSON.stringify(
+    {
+      schema: 'mcpSkillsBrowserFavorites',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      favorites: browserPreviewFavorites.favorites.map((favorite) => ({
+        itemId: favorite.item.id,
+        note: favorite.note,
+        tags: favorite.tags
+      }))
+    },
+    null,
+    2
+  );
+
+  return {
+    ok: true,
+    sideEffect: 'readOnlyMock',
+    data: {
+      requirementIds: ['REQ-004'],
+      workstreamIds: ['WS-04'],
+      payload,
+      summary: {
+        exported: browserPreviewFavorites.favorites.length
+      }
+    }
+  };
+}
+
+export async function favoritesImportJson(
+  request: FavoritesImportRequest
+): Promise<CommandResponse<FavoritesImportState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<FavoritesImportState>>('favorites_import_json', { request });
+  }
+
+  type FavoritesPreviewImportDocument = {
+    schema?: string;
+    version?: number;
+    favorites?: Array<{ itemId?: string; note?: string; tags?: string[] }>;
+  };
+  let document: FavoritesPreviewImportDocument;
+  try {
+    document = JSON.parse(request.payload) as FavoritesPreviewImportDocument;
+  } catch {
+    throw {
+      code: 'VALIDATION_ERROR',
+      message: 'Favorites import payload is not valid JSON.',
+      retryable: true
+    };
+  }
+  if (document.schema !== 'mcpSkillsBrowserFavorites' || document.version !== 1) {
+    throw {
+      code: 'VALIDATION_ERROR',
+      message: 'Favorites import payload uses an unsupported schema.',
+      retryable: true
+    };
+  }
+
+  const seen = new Set<string>();
+  let created = 0;
+  let updated = 0;
+  let skippedMissingCatalog = 0;
+  let skippedDuplicate = 0;
+  for (const entry of document.favorites ?? []) {
+    const itemId = entry.itemId?.trim() ?? '';
+    if (seen.has(itemId)) {
+      skippedDuplicate += 1;
+      continue;
+    }
+    seen.add(itemId);
+
+    const item = browserPreviewCatalog.items.find((catalogItem) => catalogItem.id === itemId);
+    if (!item) {
+      skippedMissingCatalog += 1;
+      continue;
+    }
+
+    const existed = browserPreviewFavorites.favorites.some((favorite) => favorite.item.id === itemId);
+    const existing = browserPreviewFavorites.favorites.filter((favorite) => favorite.item.id !== itemId);
+    browserPreviewFavorites = defaultBrowserPreviewFavorites([
+      {
+        item,
+        note: entry.note ?? '',
+        tags: entry.tags ?? [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      ...existing
+    ]);
+
+    if (existed) {
+      updated += 1;
+    } else {
+      created += 1;
+    }
+  }
+  recordPreviewActivity('favorites_imported', 'Favorites imported from JSON payload.');
+
+  return {
+    ok: true,
+    sideEffect: 'localWrite',
+    data: {
+      requirementIds: ['REQ-004'],
+      workstreamIds: ['WS-04'],
+      summary: {
+        created,
+        updated,
+        skippedMissingCatalog,
+        skippedDuplicate
+      },
+      favorites: browserPreviewFavorites
+    }
   };
 }
 

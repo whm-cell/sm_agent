@@ -2,12 +2,20 @@ import {
   catalogList,
   catalogSeedSamples,
   favoritesDelete,
+  favoritesExportJson,
+  favoritesImportJson,
   favoritesList,
   favoritesUpsert,
   hasTauriIpc
 } from '$lib/api/commands';
 import { loadActivity } from '$lib/stores/activity.svelte';
-import type { AppError, CatalogState, FavoriteRecord, FavoritesState } from '$lib/types/ipc';
+import type {
+  AppError,
+  CatalogState,
+  FavoriteRecord,
+  FavoritesImportSummary,
+  FavoritesState
+} from '$lib/types/ipc';
 
 export type FavoriteDraft = {
   note: string;
@@ -18,6 +26,9 @@ type FavoritesStoreState = {
   catalog?: CatalogState;
   favorites?: FavoritesState;
   drafts: Record<string, FavoriteDraft>;
+  exportPayload: string;
+  importPayload: string;
+  importSummary?: FavoritesImportSummary;
   loading: boolean;
   saving: boolean;
   error?: AppError;
@@ -26,6 +37,8 @@ type FavoritesStoreState = {
 
 export const favoritesStore = $state<FavoritesStoreState>({
   drafts: {},
+  exportPayload: '',
+  importPayload: '',
   loading: false,
   saving: false,
   source: 'browserPreview'
@@ -110,6 +123,43 @@ export async function removeFavorite(favorite: FavoriteRecord): Promise<void> {
   } finally {
     favoritesStore.saving = false;
   }
+}
+
+export async function exportFavoritesJson(): Promise<void> {
+  favoritesStore.saving = true;
+  favoritesStore.error = undefined;
+
+  try {
+    const response = await favoritesExportJson();
+    favoritesStore.exportPayload = response.data.payload;
+    favoritesStore.source = commandSource();
+  } catch (error) {
+    favoritesStore.error = normalizeAppError(error);
+  } finally {
+    favoritesStore.saving = false;
+  }
+}
+
+export async function importFavoritesJson(): Promise<void> {
+  favoritesStore.saving = true;
+  favoritesStore.error = undefined;
+  favoritesStore.importSummary = undefined;
+
+  try {
+    const response = await favoritesImportJson({ payload: favoritesStore.importPayload });
+    applyFavorites(response.data.favorites);
+    favoritesStore.importSummary = response.data.summary;
+    favoritesStore.source = commandSource();
+    await loadActivity();
+  } catch (error) {
+    favoritesStore.error = normalizeAppError(error);
+  } finally {
+    favoritesStore.saving = false;
+  }
+}
+
+export function setFavoritesImportPayload(payload: string): void {
+  favoritesStore.importPayload = payload;
 }
 
 export function setFavoriteDraft(itemId: string, patch: Partial<FavoriteDraft>): void {

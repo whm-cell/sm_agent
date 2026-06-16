@@ -14,9 +14,10 @@ mod types;
 
 pub use commands::{
     activity_list, catalog_get, catalog_list, catalog_search, catalog_seed_samples,
-    dashboard_summary, favorites_delete, favorites_list, favorites_upsert, settings_get,
-    settings_reset, settings_update, sources_create, sources_delete, sources_list,
-    sources_seed_defaults, sources_sync, sources_update,
+    dashboard_summary, favorites_delete, favorites_export_json, favorites_import_json,
+    favorites_list, favorites_upsert, settings_get, settings_reset, settings_update,
+    sources_create, sources_delete, sources_list, sources_seed_defaults, sources_sync,
+    sources_update,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -32,6 +33,8 @@ pub fn run() {
             favorites_list,
             favorites_upsert,
             favorites_delete,
+            favorites_export_json,
+            favorites_import_json,
             settings_get,
             settings_update,
             settings_reset,

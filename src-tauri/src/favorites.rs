@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -10,6 +12,10 @@ use crate::redaction;
 const MAX_NOTE_LENGTH: usize = 240;
 const MAX_TAGS: usize = 8;
 const MAX_TAG_LENGTH: usize = 32;
+const FAVORITES_EXPORT_SCHEMA: &str = "mcpSkillsBrowserFavorites";
+const FAVORITES_EXPORT_VERSION: u32 = 1;
+const MAX_IMPORT_BYTES: usize = 64 * 1024;
+const MAX_IMPORT_FAVORITES: usize = 128;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +55,62 @@ pub struct FavoriteUpsertRequest {
 #[serde(rename_all = "camelCase")]
 pub struct FavoriteDeleteRequest {
     pub item_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoritesExportSummary {
+    pub exported: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoritesExportState {
+    pub requirement_ids: Vec<String>,
+    pub workstream_ids: Vec<String>,
+    pub payload: String,
+    pub summary: FavoritesExportSummary,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoritesImportRequest {
+    pub payload: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoritesImportSummary {
+    pub created: usize,
+    pub updated: usize,
+    pub skipped_missing_catalog: usize,
+    pub skipped_duplicate: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoritesImportState {
+    pub requirement_ids: Vec<String>,
+    pub workstream_ids: Vec<String>,
+    pub summary: FavoritesImportSummary,
+    pub favorites: FavoritesState,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct FavoritesJsonDocument {
+    schema: String,
+    version: u32,
+    exported_at: Option<String>,
+    favorites: Vec<FavoritesJsonEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct FavoritesJsonEntry {
+    item_id: String,
+    note: Option<String>,
+    tags: Option<Vec<String>>,
 }
 
 struct RawFavoriteRow {
@@ -148,6 +210,109 @@ pub fn delete_favorite(
     list_favorites(conn)
 }
 
+pub fn export_favorites_json(conn: &Connection) -> Result<FavoritesExportState, AppError> {
+    let state = list_favorites(conn)?;
+    let document = FavoritesJsonDocument {
+        schema: FAVORITES_EXPORT_SCHEMA.to_string(),
+        version: FAVORITES_EXPORT_VERSION,
+        exported_at: Some(now_iso(conn)?),
+        favorites: state
+            .favorites
+            .iter()
+            .map(|favorite| FavoritesJsonEntry {
+                item_id: favorite.item.id.clone(),
+                note: Some(favorite.note.clone()),
+                tags: Some(favorite.tags.clone()),
+            })
+            .collect(),
+    };
+    let payload = serde_json::to_string_pretty(&document)
+        .map_err(|_| AppError::storage("Favorites export could not be encoded."))?;
+
+    Ok(FavoritesExportState {
+        requirement_ids: requirement_ids(),
+        workstream_ids: workstream_ids(),
+        summary: FavoritesExportSummary {
+            exported: state.favorites.len(),
+        },
+        payload,
+    })
+}
+
+pub fn import_favorites_json(
+    conn: &Connection,
+    request: FavoritesImportRequest,
+) -> Result<FavoritesImportState, AppError> {
+    if request.payload.len() > MAX_IMPORT_BYTES {
+        return Err(AppError::validation(
+            "Favorites import payload is too large.",
+        ));
+    }
+
+    let document: FavoritesJsonDocument = serde_json::from_str(&request.payload)
+        .map_err(|_| AppError::validation("Favorites import payload is not valid JSON."))?;
+    validate_import_document(&document)?;
+
+    let mut seen = HashSet::new();
+    let mut summary = FavoritesImportSummary {
+        created: 0,
+        updated: 0,
+        skipped_missing_catalog: 0,
+        skipped_duplicate: 0,
+    };
+
+    for entry in document.favorites {
+        let item_id = entry.item_id.trim().to_string();
+        if !seen.insert(item_id.clone()) {
+            summary.skipped_duplicate += 1;
+            continue;
+        }
+
+        if catalog::get_catalog_item(conn, &item_id).is_err() {
+            summary.skipped_missing_catalog += 1;
+            continue;
+        }
+
+        let existed = favorite_exists(conn, &item_id)?;
+        let note = validate_note(entry.note.as_deref().unwrap_or_default())?;
+        let tags = validate_tags(entry.tags.unwrap_or_default())?;
+
+        upsert_favorite(
+            conn,
+            FavoriteUpsertRequest {
+                item_id,
+                note: Some(note),
+                tags: Some(tags),
+            },
+        )?;
+
+        if existed {
+            summary.updated += 1;
+        } else {
+            summary.created += 1;
+        }
+    }
+
+    activity::record_activity(
+        conn,
+        "favorites_imported",
+        "Favorites imported from JSON payload.",
+        json!({
+            "created": summary.created,
+            "updated": summary.updated,
+            "skippedMissingCatalog": summary.skipped_missing_catalog,
+            "skippedDuplicate": summary.skipped_duplicate
+        }),
+    )?;
+
+    Ok(FavoritesImportState {
+        requirement_ids: requirement_ids(),
+        workstream_ids: workstream_ids(),
+        summary,
+        favorites: list_favorites(conn)?,
+    })
+}
+
 fn favorite_from_raw(conn: &Connection, raw: RawFavoriteRow) -> Result<FavoriteRecord, AppError> {
     Ok(FavoriteRecord {
         item: catalog::get_catalog_item(conn, &raw.item_id)?,
@@ -172,6 +337,38 @@ fn tags_from_json(tags_json: &str) -> Result<Vec<String>, AppError> {
                 .ok_or_else(|| AppError::storage("Favorite tags are corrupt."))
         })
         .collect()
+}
+
+fn validate_import_document(document: &FavoritesJsonDocument) -> Result<(), AppError> {
+    if document.schema != FAVORITES_EXPORT_SCHEMA || document.version != FAVORITES_EXPORT_VERSION {
+        return Err(AppError::validation(
+            "Favorites import payload uses an unsupported schema.",
+        ));
+    }
+    if document.favorites.len() > MAX_IMPORT_FAVORITES {
+        return Err(AppError::validation(
+            "Favorites import payload has too many favorites.",
+        ));
+    }
+    Ok(())
+}
+
+fn favorite_exists(conn: &Connection, item_id: &str) -> Result<bool, AppError> {
+    let count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM favorites WHERE item_id = ?1",
+            params![item_id],
+            |row| row.get(0),
+        )
+        .map_err(|_| AppError::storage("Favorite could not be checked."))?;
+    Ok(count > 0)
+}
+
+fn now_iso(conn: &Connection) -> Result<String, AppError> {
+    conn.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |row| {
+        row.get(0)
+    })
+    .map_err(|_| AppError::storage("Current timestamp could not be generated."))
 }
 
 fn validate_note(note: &str) -> Result<String, AppError> {
@@ -226,11 +423,11 @@ fn to_state(favorites: Vec<FavoriteRecord>) -> FavoritesState {
 }
 
 fn requirement_ids() -> Vec<String> {
-    vec!["REQ-002".to_string()]
+    vec!["REQ-002".to_string(), "REQ-004".to_string()]
 }
 
 fn workstream_ids() -> Vec<String> {
-    vec!["WS-02".to_string()]
+    vec!["WS-02".to_string(), "WS-04".to_string()]
 }
 
 #[cfg(test)]
@@ -323,6 +520,126 @@ mod tests {
 
         assert_eq!(favorite.note, "Review during weekly source audit");
         assert_eq!(favorite.tags, vec!["audit", "local-first"]);
+    }
+
+    #[test]
+    fn favorites_can_be_exported_and_imported_as_json_payload() {
+        let path = storage::test_database_path("favorites-export-import");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+        let item_id = catalog_state.items[0].id.clone();
+
+        upsert_favorite(
+            &conn,
+            FavoriteUpsertRequest {
+                item_id: item_id.clone(),
+                note: Some("Exported note".to_string()),
+                tags: Some(vec!["portable".to_string()]),
+            },
+        )
+        .expect("favorite should save before export");
+
+        let exported = export_favorites_json(&conn).expect("favorites should export");
+        assert_eq!(exported.summary.exported, 1);
+        assert!(exported.payload.contains(FAVORITES_EXPORT_SCHEMA));
+
+        delete_favorite(
+            &conn,
+            FavoriteDeleteRequest {
+                item_id: item_id.clone(),
+            },
+        )
+        .expect("favorite should delete before import");
+
+        let imported = import_favorites_json(
+            &conn,
+            FavoritesImportRequest {
+                payload: exported.payload,
+            },
+        )
+        .expect("favorites should import");
+
+        assert_eq!(imported.summary.created, 1);
+        assert_eq!(imported.summary.updated, 0);
+        assert_eq!(imported.favorites.summary.total, 1);
+        assert_eq!(imported.favorites.favorites[0].note, "Exported note");
+        assert_eq!(imported.favorites.favorites[0].tags, vec!["portable"]);
+    }
+
+    #[test]
+    fn favorites_import_updates_existing_and_skips_duplicate_or_missing_items() {
+        let path = storage::test_database_path("favorites-import-policy");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+        let item_id = catalog_state.items[0].id.clone();
+
+        upsert_favorite(
+            &conn,
+            FavoriteUpsertRequest {
+                item_id: item_id.clone(),
+                note: Some("Old note".to_string()),
+                tags: Some(vec!["old".to_string()]),
+            },
+        )
+        .expect("favorite should save before import");
+
+        let payload = json!({
+            "schema": FAVORITES_EXPORT_SCHEMA,
+            "version": FAVORITES_EXPORT_VERSION,
+            "exportedAt": "2026-06-16T00:00:00.000Z",
+            "favorites": [
+                {
+                    "itemId": item_id.clone(),
+                    "note": "Imported note",
+                    "tags": ["new", "edited"]
+                },
+                {
+                    "itemId": catalog_state.items[0].id.clone(),
+                    "note": "Duplicate should be skipped",
+                    "tags": ["duplicate"]
+                },
+                {
+                    "itemId": "missing-catalog-item",
+                    "note": "Missing should be skipped",
+                    "tags": ["missing"]
+                }
+            ]
+        })
+        .to_string();
+
+        let imported = import_favorites_json(&conn, FavoritesImportRequest { payload })
+            .expect("favorites should import with skip summary");
+
+        assert_eq!(imported.summary.created, 0);
+        assert_eq!(imported.summary.updated, 1);
+        assert_eq!(imported.summary.skipped_duplicate, 1);
+        assert_eq!(imported.summary.skipped_missing_catalog, 1);
+        assert_eq!(imported.favorites.favorites[0].note, "Imported note");
+        assert_eq!(imported.favorites.favorites[0].tags, vec!["new", "edited"]);
+    }
+
+    #[test]
+    fn favorites_import_rejects_secret_like_notes() {
+        let path = storage::test_database_path("favorites-import-secret");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+        let payload = json!({
+            "schema": FAVORITES_EXPORT_SCHEMA,
+            "version": FAVORITES_EXPORT_VERSION,
+            "favorites": [
+                {
+                    "itemId": catalog_state.items[0].id,
+                    "note": "api_key=abc123",
+                    "tags": ["review"]
+                }
+            ]
+        })
+        .to_string();
+
+        let err = import_favorites_json(&conn, FavoritesImportRequest { payload })
+            .expect_err("secret-like notes should fail");
+
+        assert_eq!(err.code, "VALIDATION_ERROR");
     }
 
     #[test]
