@@ -31,6 +31,50 @@ export type ActivitySummary = {
   timestamp: string;
 };
 
+export type DashboardSourcesCacheSummary = {
+  total: number;
+  enabled: number;
+  networkAllowed: number;
+  localOnly: number;
+  configured: number;
+  missing: number;
+  corrupt: number;
+};
+
+export type DashboardCatalogCacheSummary = {
+  total: number;
+  mcpServers: number;
+  agentSkills: number;
+  metadataKeys: number;
+};
+
+export type DashboardFavoritesCacheSummary = {
+  total: number;
+  tagged: number;
+  coveragePercent: number;
+};
+
+export type DashboardActivityCacheSummary = {
+  totalLoaded: number;
+  latestEventType?: string;
+  latestTimestamp?: string;
+};
+
+export type DashboardUnavailableSummary = {
+  id: string;
+  label: string;
+  status: StageStatus;
+  message: string;
+};
+
+export type DashboardCacheSummary = {
+  sources: DashboardSourcesCacheSummary;
+  catalog: DashboardCatalogCacheSummary;
+  favorites: DashboardFavoritesCacheSummary;
+  activity: DashboardActivityCacheSummary;
+  unavailable: DashboardUnavailableSummary[];
+};
+
 export type DashboardSummary = {
   productName: string;
   stage: string;
@@ -39,6 +83,7 @@ export type DashboardSummary = {
   commandGroups: string[];
   securityBoundaries: string[];
   navigation: NavigationSummary[];
+  cache: DashboardCacheSummary;
   activity: ActivitySummary[];
   generatedAt: string;
 };

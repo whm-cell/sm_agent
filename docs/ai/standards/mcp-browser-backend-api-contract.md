@@ -2,8 +2,8 @@
 
 更新时间：2026-06-16
 状态：project planning standard
-Requirement IDs：REQ-001, REQ-002, REQ-003, REQ-005, REQ-006
-Workstream IDs：WS-01, WS-02, WS-03, WS-05, WS-06
+Requirement IDs：REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006
+Workstream IDs：WS-01, WS-02, WS-03, WS-04, WS-05, WS-06
 
 ## 作用
 
@@ -156,7 +156,7 @@ Event 输出上限：
 - STAGE-00：定义 command 分组、mock `dashboard_summary()`、统一响应和错误模型。
 - STAGE-01：settings/sources/storage/catalog/favorites/activity command 落地；当前已实现 `settings_get/settings_update/settings_reset`、`sources_list/sources_seed_defaults/sources_create/sources_update/sources_delete`、`catalog_list/catalog_seed_samples`、`favorites_list/favorites_upsert/favorites_delete` 和 `activity_list`。
 - STAGE-02：source sync 和 catalog/index command 落地；当前已实现 `sources_sync`、`catalog_search` 和 `catalog_get` 的 backend-only 首切片，custom JSON / Official Registry / GitHub Repository network adapter 的 fetch/TTL/stale fallback、typed `SourceSyncRequest.forceRefresh` revalidation，以及 Official/GitHub bounded parser fixtures。`sources_sync` 对本地 adapter 返回 `localWrite`，对 network adapter 成功路径返回 `network`；GitHub 当前仅覆盖 repository metadata endpoint，不使用 token 或 README 二次请求。
-- STAGE-03：Favorites UI command 扩展；当前已实现 `favorites_export_json` read-only payload command 和 `favorites_import_json` local-write payload command。导入导出不使用 frontend fs/dialog capability，不读写任意本地文件；import 只接受 schema/version=1、bounded payload、已有 catalog item，重复 item 跳过，已存在 favorite 覆盖 note/tags，并复用 note/tag redaction validation。
+- STAGE-03：Favorites UI 与 Dashboard command 扩展；当前已实现 `favorites_export_json` read-only payload command、`favorites_import_json` local-write payload command，以及 `dashboard_summary` backend-owned SQLite read-only 聚合。导入导出不使用 frontend fs/dialog capability，不读写任意本地文件；import 只接受 schema/version=1、bounded payload、已有 catalog item，重复 item 跳过，已存在 favorite 覆盖 note/tags，并复用 note/tag redaction validation。Dashboard 只汇总 sources/catalog/favorites/activity 本地缓存状态，并把 health/version 标为 STAGE-04 前 unsupported。
 - STAGE-04：JobRunner、health/version streaming 和取消。
 - STAGE-05：AI explain streaming、redaction 和风险事件。
 

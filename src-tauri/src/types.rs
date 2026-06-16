@@ -87,6 +87,62 @@ pub struct ActivitySummary {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct DashboardSourcesCacheSummary {
+    pub total: usize,
+    pub enabled: usize,
+    pub network_allowed: usize,
+    pub local_only: usize,
+    pub configured: usize,
+    pub missing: usize,
+    pub corrupt: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardCatalogCacheSummary {
+    pub total: usize,
+    pub mcp_servers: usize,
+    pub agent_skills: usize,
+    pub metadata_keys: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardFavoritesCacheSummary {
+    pub total: usize,
+    pub tagged: usize,
+    pub coverage_percent: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardActivityCacheSummary {
+    pub total_loaded: usize,
+    pub latest_event_type: Option<String>,
+    pub latest_timestamp: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardUnavailableSummary {
+    pub id: String,
+    pub label: String,
+    pub status: StageStatus,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardCacheSummary {
+    pub sources: DashboardSourcesCacheSummary,
+    pub catalog: DashboardCatalogCacheSummary,
+    pub favorites: DashboardFavoritesCacheSummary,
+    pub activity: DashboardActivityCacheSummary,
+    pub unavailable: Vec<DashboardUnavailableSummary>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct DashboardSummary {
     pub product_name: String,
     pub stage: String,
@@ -95,6 +151,7 @@ pub struct DashboardSummary {
     pub command_groups: Vec<String>,
     pub security_boundaries: Vec<String>,
     pub navigation: Vec<NavigationSummary>,
+    pub cache: DashboardCacheSummary,
     pub activity: Vec<ActivitySummary>,
     pub generated_at: String,
 }

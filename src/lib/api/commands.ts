@@ -53,67 +53,7 @@ export async function dashboardSummary(): Promise<CommandResponse<DashboardSumma
   return {
     ok: true,
     sideEffect: 'readOnlyMock',
-    data: {
-      productName: 'MCP Skills Browser',
-      stage: 'STAGE-02',
-      requirementIds: ['REQ-003'],
-      workstreamIds: ['WS-03'],
-      commandGroups,
-      securityBoundaries: [
-        'No client config auto-write',
-        'No default MCP tool or skill script execution',
-        'Frontend has no external fetch',
-        'Rust commands are typed and enumerated'
-      ],
-      navigation: [
-        {
-          id: 'dashboard',
-          label: 'Dashboard',
-          status: 'ok',
-          message: 'Stage-00 summary is available from the read-only command boundary.'
-        },
-        {
-          id: 'discover',
-          label: 'Discover',
-          status: 'manualOnly',
-          message:
-            'Local source sync and cached catalog search are available through typed backend commands.'
-        },
-        {
-          id: 'favorites',
-          label: 'Favorites',
-          status: 'ok',
-          message: 'Favorites storage is available through local typed commands.'
-        },
-        {
-          id: 'health',
-          label: 'Health & Versions',
-          status: 'unsupported',
-          message: 'Health and version jobs are not active before STAGE-04.'
-        },
-        {
-          id: 'activity',
-          label: 'Activity',
-          status: 'manualOnly',
-          message: 'Local write activity can be read; JobRunner streaming is still pending.'
-        },
-        {
-          id: 'settings',
-          label: 'Settings',
-          status: 'ok',
-          message: 'Local settings are available through the backend command boundary.'
-        }
-      ],
-      activity: [
-        {
-          id: 'stage-00-dashboard-summary',
-          eventType: 'finished',
-          message: 'Read-only dashboard_summary boundary loaded in browser preview fallback.',
-          timestamp: new Date().toISOString()
-        }
-      ],
-      generatedAt: new Date().toISOString()
-    }
+    data: browserPreviewDashboardSummary()
   };
 }
 
@@ -698,6 +638,120 @@ function defaultBrowserPreviewFavorites(favorites: FavoritesState['favorites']):
       total: favorites.length,
       tagged: favorites.filter((favorite) => favorite.tags.length > 0).length
     }
+  };
+}
+
+function browserPreviewDashboardSummary(): DashboardSummary {
+  const latestActivity =
+    browserPreviewActivity.length > 0
+      ? browserPreviewActivity[browserPreviewActivity.length - 1]
+      : undefined;
+  const metadataKeys = new Set(
+    browserPreviewCatalog.items.flatMap((item) => item.metadata.keys)
+  ).size;
+  const catalogTotal = browserPreviewCatalog.summary.total;
+
+  return {
+    productName: 'MCP Skills Browser',
+    stage: 'STAGE-03',
+    requirementIds: ['REQ-002', 'REQ-003', 'REQ-004'],
+    workstreamIds: ['WS-02', 'WS-03', 'WS-04'],
+    commandGroups,
+    securityBoundaries: [
+      'Dashboard reads local SQLite cache only',
+      'No client config auto-write',
+      'No default MCP tool or skill script execution',
+      'Frontend has no external fetch',
+      'Rust commands are typed and enumerated',
+      'Health and version jobs stay unsupported before STAGE-04'
+    ],
+    navigation: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        status: 'ok',
+        message: 'Local cache summary is available from the read-only command boundary.'
+      },
+      {
+        id: 'discover',
+        label: 'Discover',
+        status: 'ok',
+        message: 'Cached source sync, catalog search, details, and favorites are available.'
+      },
+      {
+        id: 'favorites',
+        label: 'Favorites',
+        status: 'ok',
+        message: 'Favorites notes, tags, and JSON payload transfer are available locally.'
+      },
+      {
+        id: 'health',
+        label: 'Health & Versions',
+        status: 'unsupported',
+        message: 'Health and version jobs are not active before STAGE-04.'
+      },
+      {
+        id: 'activity',
+        label: 'Activity',
+        status: 'manualOnly',
+        message: 'Local activity events can be read; JobRunner streaming is still pending.'
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        status: 'ok',
+        message: 'Local settings are available through the backend command boundary.'
+      }
+    ],
+    cache: {
+      sources: {
+        ...browserPreviewSources.summary,
+        configured: browserPreviewSources.sources.filter(
+          (source) => source.configuration.status === 'configured'
+        ).length,
+        missing: browserPreviewSources.sources.filter(
+          (source) => source.configuration.status === 'missing'
+        ).length,
+        corrupt: browserPreviewSources.sources.filter(
+          (source) => source.configuration.status === 'corrupt'
+        ).length
+      },
+      catalog: {
+        total: browserPreviewCatalog.summary.total,
+        mcpServers: browserPreviewCatalog.summary.mcpServers,
+        agentSkills: browserPreviewCatalog.summary.agentSkills,
+        metadataKeys
+      },
+      favorites: {
+        total: browserPreviewFavorites.summary.total,
+        tagged: browserPreviewFavorites.summary.tagged,
+        coveragePercent:
+          catalogTotal === 0
+            ? 0
+            : Math.min(Math.floor((browserPreviewFavorites.summary.total * 100) / catalogTotal), 100)
+      },
+      activity: {
+        totalLoaded: browserPreviewActivity.length,
+        latestEventType: latestActivity?.eventType,
+        latestTimestamp: latestActivity?.timestamp
+      },
+      unavailable: [
+        {
+          id: 'health',
+          label: 'Health checks',
+          status: 'unsupported',
+          message: 'Health checks are planned for STAGE-04 and do not run from Dashboard.'
+        },
+        {
+          id: 'version',
+          label: 'Version checks',
+          status: 'unsupported',
+          message: 'Version checks are planned for STAGE-04 and do not run from Dashboard.'
+        }
+      ]
+    },
+    activity: browserPreviewActivity,
+    generatedAt: new Date().toISOString()
   };
 }
 

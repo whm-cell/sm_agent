@@ -2,7 +2,7 @@
 
 更新时间：2026-06-16
 阶段：STAGE-03
-任务：favorites-json-transfer-boundary
+任务：dashboard-local-cache-summary
 状态：进行中
 
 ## 需求与工作流标识
@@ -25,14 +25,17 @@
 - Rust 已新增 reopen persistence fixture，覆盖保存 favorite note/tags 后关闭并重新打开 SQLite 仍可读取。
 - STAGE-03 第二切片已完成：Favorites JSON payload-only import/export typed backend boundary；export read-only，import local-write，不新增 fs/dialog capability。
 - Import 策略：只接受 schema/version=1，payload capped，最多 128 favorites，重复 item 跳过，缺失 catalog item 跳过，已有 favorite 覆盖 note/tags，敏感 note/tags 走既有 validation 拒绝。
+- STAGE-03 第三切片已完成后端实现：新增 `src-tauri/src/dashboard.rs`，`dashboard_summary` 从 read-only mock 改为 backend-owned SQLite read-only 聚合，汇总 sources/catalog/favorites/activity，并把 health/version 标为 STAGE-04 前 unsupported。
+- STAGE-03 第三切片已完成前端实现：新增 `DashboardPanel.svelte`，Dashboard tab 展示本地缓存指标；browser preview fallback 与真实 IPC 使用同一 DTO 形状。
 
 ## 修改文件
 
 - 本 handoff 初始化文件：`docs/ai/handoffs/active/stage-03-discover-favorites-dashboard-ui.md`
 - 当前阶段 status：`docs/ai/status/stage-03-discover-favorites-dashboard-ui.md`
 - Store：`src/lib/stores/favorites.svelte.ts`
-- UI：`src/lib/components/FavoritesPanel.svelte`、`src/lib/components/SourcesPanel.svelte`
-- Backend：`src-tauri/src/favorites.rs`、`src-tauri/src/commands/favorites.rs`、`src-tauri/src/commands/mod.rs`、`src-tauri/src/lib.rs`
+- Store：`src/lib/stores/favorites.svelte.ts`、`src/lib/stores/dashboard.svelte.ts`
+- UI：`src/lib/components/FavoritesPanel.svelte`、`src/lib/components/SourcesPanel.svelte`、`src/lib/components/DashboardPanel.svelte`、`src/lib/components/AppShell.svelte`
+- Backend：`src-tauri/src/favorites.rs`、`src-tauri/src/dashboard.rs`、`src-tauri/src/commands/favorites.rs`、`src-tauri/src/commands/dashboard.rs`、`src-tauri/src/commands/mod.rs`、`src-tauri/src/lib.rs`
 - Frontend API/DTO：`src/lib/api/commands.ts`、`src/lib/types/ipc.ts`
 
 ## 关键实现决策
@@ -40,7 +43,7 @@
 - STAGE-03 从 Favorites 备注/标签编辑闭环开始，不先铺开 FTS/ranking、JobRunner 或 AI explain。
 - Favorites note/tags 编辑复用现有 `favorites_upsert` typed command，不新增前端 direct backend invocation，也不引入新的 Tauri capability。
 - Favorites JSON 导入导出采用 payload-only typed backend boundary；不让 frontend 任意读写文件，不引入 OS file picker。后续若需要文件选择器，必须先登记 fs/dialog capability。
-- Dashboard 先串本地缓存摘要，不引入外部网络请求。
+- Dashboard 采用单一 typed read-only command 聚合本地 SQLite/cache 状态，不在前端拼多个 store，也不引入外部网络请求、health/version job 或 AI explain。
 
 ## 已验证有效的路线
 
@@ -50,6 +53,7 @@
 - Playwright smoke 已验证 Favorites seed/save/edit、Discover detail edit 反向同步、1280px/390px 无水平溢出；console error 仅 `favicon.ico` 404 噪声。
 - `favorites_export_json` / `favorites_import_json` 的 payload boundary 可以满足 MVP 导入导出验收，同时避免提前扩大 Tauri capability surface。
 - Playwright smoke 已验证 export payload schema、remove 后 import restore、import summary 和 `favorites_imported` Activity。
+- `dashboard::load_dashboard_summary` 已通过 Rust fixture 验证空缓存和 seed catalog/favorite 后的 sources/catalog/favorites/activity 摘要，不触发 network/job 边界。
 
 ## 已验证无效的路线
 
@@ -58,13 +62,12 @@
 
 ## 尚未尝试但建议的路线
 
-1. 串 Dashboard 本地缓存摘要，展示 sources/catalog/favorites/activity 的当前状态。
-2. Detail 信息密度增强可与 Dashboard 分开做，避免把 metadata 展示和 Dashboard 汇总绑定在同一切片。
-3. 后续如需 Favorites OS 文件导入/导出，再单独设计 Tauri fs/dialog capability，不应混入当前 payload boundary。
+1. Detail 信息密度增强可与 Dashboard 分开做，避免把 metadata 展示和 Dashboard 汇总绑定在同一切片。
+2. 后续如需 Favorites OS 文件导入/导出，再单独设计 Tauri fs/dialog capability，不应混入当前 payload boundary。
+3. 后续 Dashboard 如需 health/version 数据，必须等 STAGE-04 JobRunner/side-effect contract 落地。
 
 ## 当前未完成项
 
-- Dashboard 本地缓存摘要串联。
 - Detail 信息密度增强。
 
 ## 已知风险与注意事项
@@ -102,6 +105,14 @@ cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo test --manifest-path src-tauri/Cargo.toml favorites::tests
 ```
 
+已验证 Dashboard 本地缓存摘要切片：
+
+```bash
+pnpm check
+cargo fmt --manifest-path src-tauri/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml dashboard::tests
+```
+
 ## 下一位 Agent 的第一步动作
 
-继续 `REQ-004 / WS-04 / STAGE-03`：优先串联 Dashboard 本地缓存摘要，并保持现有 typed IPC、backend-owned SQLite 和 frontend no-external-fetch 边界。
+继续 `REQ-004 / WS-04 / STAGE-03`：优先增强 Detail 信息密度，并保持现有 typed IPC、backend-owned SQLite 和 frontend no-external-fetch 边界。

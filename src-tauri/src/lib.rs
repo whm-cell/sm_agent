@@ -2,6 +2,7 @@ mod activity;
 mod adapters;
 mod catalog;
 mod commands;
+mod dashboard;
 mod error;
 mod favorites;
 mod network;

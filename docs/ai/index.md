@@ -2,7 +2,7 @@
 
 更新时间：2026-06-16
 当前阶段：STAGE-03 Discover, Favorites, and Dashboard UI
-当前判断：`REQ-003 / WS-03 / STAGE-02` 已完成；`REQ-004 / WS-04 / STAGE-03` 已启动，Favorites 备注/标签编辑闭环与 JSON payload-only 导入导出已完成，下一切片优先串联 Dashboard 缓存数据，然后推进详情信息密度。STAGE-03 继续继承 local-first、typed IPC、backend-owned SQLite、frontend no-external-fetch 和不自动执行/写配置边界。
+当前判断：`REQ-003 / WS-03 / STAGE-02` 已完成；`REQ-004 / WS-04 / STAGE-03` 已启动，Favorites 备注/标签编辑闭环、JSON payload-only 导入导出与 Dashboard 本地缓存摘要已完成，下一切片优先推进详情信息密度。STAGE-03 继续继承 local-first、typed IPC、backend-owned SQLite、frontend no-external-fetch 和不自动执行/写配置边界。
 
 ## 入口说明
 

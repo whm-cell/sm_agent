@@ -1,7 +1,7 @@
 # 需求文档入口索引
 
 更新时间：2026-06-16
-当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001 / WS-01 / STAGE-00`、`REQ-002 / WS-02 / STAGE-01` 与 `REQ-003 / WS-03 / STAGE-02` 已完成，`REQ-004 / WS-04 / STAGE-03` 已启动，Favorites 备注/标签编辑闭环与 JSON payload-only 导入导出已完成，下一步优先补 Dashboard 缓存数据和详情信息密度。
+当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001 / WS-01 / STAGE-00`、`REQ-002 / WS-02 / STAGE-01` 与 `REQ-003 / WS-03 / STAGE-02` 已完成，`REQ-004 / WS-04 / STAGE-03` 已启动，Favorites 备注/标签编辑闭环、JSON payload-only 导入导出与 Dashboard 本地缓存摘要已完成，下一步优先补详情信息密度。
 
 ## 目的
 

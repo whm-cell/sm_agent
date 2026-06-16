@@ -53,7 +53,7 @@ PRD 要求把本地数据变成用户每天会使用的桌面体验：看 Dashbo
 
 - UI 需要保持工具型、密度适中，不应变成营销页。
 - 安装/配置入口在 MVP 中只能占位或手动提示，不应触发自动写配置。
-- STAGE-02 已提供 Discover 结果详情、保存/移除 favorite、前端视图筛选、排序和 Refresh 入口的前置桥接；STAGE-03 已启动，备注/标签编辑闭环与 JSON payload-only 导入导出已完成，Dashboard 串联和完整详情仍是当前阶段重点。
+- STAGE-02 已提供 Discover 结果详情、保存/移除 favorite、前端视图筛选、排序和 Refresh 入口的前置桥接；STAGE-03 已启动，备注/标签编辑闭环、JSON payload-only 导入导出与 Dashboard 本地缓存摘要已完成，完整详情仍是当前阶段重点。
 
 ## 关联工作流
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Command, RefreshCw, ShieldCheck } from '@lucide/svelte';
   import ActivityDrawer from '$lib/components/ActivityDrawer.svelte';
+  import DashboardPanel from '$lib/components/DashboardPanel.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import FavoritesPanel from '$lib/components/FavoritesPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
@@ -92,10 +93,15 @@
 
         <section
           class="workspace-grid"
-          class:single-pane={activeId === 'settings' || activeId === 'discover' || activeId === 'favorites'}
+          class:single-pane={activeId === 'dashboard' ||
+            activeId === 'settings' ||
+            activeId === 'discover' ||
+            activeId === 'favorites'}
           aria-label="Navigation workspace"
         >
-          {#if activeId === 'settings'}
+          {#if activeId === 'dashboard'}
+            <DashboardPanel summary={dashboardState.summary} />
+          {:else if activeId === 'settings'}
             <SettingsPanel />
           {:else if activeId === 'discover'}
             <SourcesPanel />
@@ -105,7 +111,7 @@
             <EmptyState item={selectedItem} />
           {/if}
 
-          {#if activeId !== 'settings' && activeId !== 'discover' && activeId !== 'favorites'}
+          {#if activeId !== 'dashboard' && activeId !== 'settings' && activeId !== 'discover' && activeId !== 'favorites'}
             <section class="command-groups" aria-label="Typed command groups">
               <div class="panel-title">
                 <Command size={16} aria-hidden="true" />
