@@ -29,6 +29,7 @@ export type ActivitySummary = {
   eventType: string;
   message: string;
   timestamp: string;
+  jobId?: string;
 };
 
 export type DashboardSourcesCacheSummary = {
@@ -372,6 +373,10 @@ export type JobCancelRequest = {
   jobId: string;
 };
 
+export type ActivityGetRequest = {
+  jobId: string;
+};
+
 export type JobRecord = {
   id: string;
   jobType: JobType;
@@ -388,6 +393,12 @@ export type JobEventRecord = {
   itemId?: string;
   message: string;
   timestamp: string;
+};
+
+export type JobStreamEvent = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  event: JobEventRecord;
 };
 
 export type HealthCheckRecord = {
@@ -430,4 +441,22 @@ export type JobCancelState = {
   workstreamIds: string[];
   job: JobRecord;
   event: JobEventRecord;
+};
+
+export type JobTranscriptSummary = {
+  eventCount: number;
+  persistedEventCount: number;
+  streaming: string;
+  externalExecution: boolean;
+};
+
+export type JobDetailState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  job: JobRecord;
+  events: JobEventRecord[];
+  healthResults: HealthCheckRecord[];
+  versionResults: VersionCheckRecord[];
+  summary: JobRunSummary;
+  transcript: JobTranscriptSummary;
 };

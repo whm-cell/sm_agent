@@ -15,7 +15,7 @@ mod storage;
 mod types;
 
 pub use commands::{
-    activity_list, catalog_get, catalog_list, catalog_search, catalog_seed_samples,
+    activity_get, activity_list, catalog_get, catalog_list, catalog_search, catalog_seed_samples,
     dashboard_summary, favorites_delete, favorites_export_json, favorites_import_json,
     favorites_list, favorites_upsert, health_check, health_check_many, jobs_cancel, settings_get,
     settings_reset, settings_update, sources_create, sources_delete, sources_list,
@@ -28,6 +28,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             dashboard_summary,
             activity_list,
+            activity_get,
             catalog_list,
             catalog_search,
             catalog_get,

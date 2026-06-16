@@ -1,4 +1,4 @@
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
 use crate::error::AppError;
 use crate::jobs::{
@@ -13,7 +13,16 @@ pub fn health_check(
     request: JobItemRequest,
 ) -> Result<CommandResponse<JobRunState>, AppError> {
     let conn = storage::open_app_database(&app)?;
-    let state = jobs::run_health_check(&conn, request)?;
+    let event_app = app.clone();
+    let state = jobs::run_health_checks_with_events(
+        &conn,
+        JobItemsRequest {
+            item_ids: vec![request.item_id],
+        },
+        |event| {
+            let _ = event_app.emit(jobs::JOB_EVENT_NAME, jobs::job_stream_event(event.clone()));
+        },
+    )?;
     Ok(CommandResponse::local_write(state))
 }
 
@@ -23,7 +32,10 @@ pub fn health_check_many(
     request: JobItemsRequest,
 ) -> Result<CommandResponse<JobRunState>, AppError> {
     let conn = storage::open_app_database(&app)?;
-    let state = jobs::run_health_checks(&conn, request)?;
+    let event_app = app.clone();
+    let state = jobs::run_health_checks_with_events(&conn, request, |event| {
+        let _ = event_app.emit(jobs::JOB_EVENT_NAME, jobs::job_stream_event(event.clone()));
+    })?;
     Ok(CommandResponse::local_write(state))
 }
 
@@ -33,7 +45,16 @@ pub fn version_check(
     request: JobItemRequest,
 ) -> Result<CommandResponse<JobRunState>, AppError> {
     let conn = storage::open_app_database(&app)?;
-    let state = jobs::run_version_check(&conn, request)?;
+    let event_app = app.clone();
+    let state = jobs::run_version_checks_with_events(
+        &conn,
+        JobItemsRequest {
+            item_ids: vec![request.item_id],
+        },
+        |event| {
+            let _ = event_app.emit(jobs::JOB_EVENT_NAME, jobs::job_stream_event(event.clone()));
+        },
+    )?;
     Ok(CommandResponse::local_write(state))
 }
 
@@ -43,7 +64,10 @@ pub fn version_check_many(
     request: JobItemsRequest,
 ) -> Result<CommandResponse<JobRunState>, AppError> {
     let conn = storage::open_app_database(&app)?;
-    let state = jobs::run_version_checks(&conn, request)?;
+    let event_app = app.clone();
+    let state = jobs::run_version_checks_with_events(&conn, request, |event| {
+        let _ = event_app.emit(jobs::JOB_EVENT_NAME, jobs::job_stream_event(event.clone()));
+    })?;
     Ok(CommandResponse::local_write(state))
 }
 

@@ -12,6 +12,7 @@ use crate::redaction;
 use crate::types::{DashboardHealthCacheSummary, DashboardVersionCacheSummary};
 
 const MAX_JOB_ITEMS: usize = 50;
+pub const JOB_EVENT_NAME: &str = "mcp-job-event";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -173,7 +174,7 @@ pub struct JobRecord {
     pub finished_at: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct JobEventRecord {
     pub job_id: String,
@@ -181,6 +182,14 @@ pub struct JobEventRecord {
     pub item_id: Option<String>,
     pub message: String,
     pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JobStreamEvent {
+    pub requirement_ids: Vec<String>,
+    pub workstream_ids: Vec<String>,
+    pub event: JobEventRecord,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -235,6 +244,37 @@ pub struct JobCancelState {
     pub event: JobEventRecord,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JobTranscriptSummary {
+    pub event_count: usize,
+    pub persisted_event_count: usize,
+    pub streaming: String,
+    pub external_execution: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JobDetailState {
+    pub requirement_ids: Vec<String>,
+    pub workstream_ids: Vec<String>,
+    pub job: JobRecord,
+    pub events: Vec<JobEventRecord>,
+    pub health_results: Vec<HealthCheckRecord>,
+    pub version_results: Vec<VersionCheckRecord>,
+    pub summary: JobRunSummary,
+    pub transcript: JobTranscriptSummary,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JobMetadata {
+    events: Option<Vec<JobEventRecord>>,
+    event_count: Option<usize>,
+    streaming: Option<String>,
+    external_execution: Option<bool>,
+}
+
 struct RawJobRow {
     id: String,
     job_type: String,
@@ -258,6 +298,7 @@ struct VersionEvaluation {
     metadata: Value,
 }
 
+#[cfg(test)]
 pub fn run_health_check(
     conn: &Connection,
     request: JobItemRequest,
@@ -270,10 +311,34 @@ pub fn run_health_check(
     )
 }
 
+#[cfg(test)]
 pub fn run_health_checks(
     conn: &Connection,
     request: JobItemsRequest,
 ) -> Result<JobRunState, AppError> {
+    run_health_checks_inner(conn, request, "transcriptOnly", &mut |_| {})
+}
+
+pub fn run_health_checks_with_events<F>(
+    conn: &Connection,
+    request: JobItemsRequest,
+    mut emit_event: F,
+) -> Result<JobRunState, AppError>
+where
+    F: FnMut(&JobEventRecord),
+{
+    run_health_checks_inner(conn, request, "tauriEvent", &mut emit_event)
+}
+
+fn run_health_checks_inner<F>(
+    conn: &Connection,
+    request: JobItemsRequest,
+    streaming: &str,
+    emit_event: &mut F,
+) -> Result<JobRunState, AppError>
+where
+    F: FnMut(&JobEventRecord),
+{
     let item_ids = validate_job_item_ids(request.item_ids)?;
     let job_id = generated_id("job-health");
     let started_at = now_iso(conn)?;
@@ -284,18 +349,56 @@ pub fn run_health_checks(
         "Health check job started.",
         &started_at,
     )];
+    let _running_job = insert_started_job(
+        conn,
+        &job_id,
+        JobType::HealthCheck,
+        target_item_id(&item_ids),
+        "Health check job started.",
+        &events,
+        &started_at,
+        streaming,
+    )?;
+    emit_event(events.last().expect("started event exists"));
     let mut results = Vec::new();
     let mut failed = 0;
     let mut unknown = 0;
+    let mut cancelled = false;
 
     for item_id in &item_ids {
-        events.push(event(
+        if is_job_cancelled(conn, &job_id)? {
+            cancelled = true;
+            push_job_event(
+                conn,
+                &job_id,
+                &mut events,
+                event(
+                    &job_id,
+                    JobEventType::Cancelled,
+                    Some(item_id),
+                    "Job cancelled before processing the next item.",
+                    &now_iso(conn)?,
+                ),
+                streaming,
+                emit_event,
+            )?;
+            break;
+        }
+
+        push_job_event(
+            conn,
             &job_id,
-            JobEventType::ItemStarted,
-            Some(item_id),
-            "Checking cached health metadata.",
-            &now_iso(conn)?,
-        ));
+            &mut events,
+            event(
+                &job_id,
+                JobEventType::ItemStarted,
+                Some(item_id),
+                "Checking cached health metadata.",
+                &now_iso(conn)?,
+            ),
+            streaming,
+            emit_event,
+        )?;
 
         match catalog::get_catalog_item(conn, item_id) {
             Ok(item) => {
@@ -306,55 +409,87 @@ pub fn run_health_checks(
                 }
                 let record =
                     insert_health_result(conn, &job_id, &item.id, evaluation, &checked_at)?;
-                events.push(event(
+                push_job_event(
+                    conn,
                     &job_id,
-                    JobEventType::ItemFinished,
-                    Some(&item.id),
-                    &format!("Health status: {}", record.status.as_str()),
-                    &checked_at,
-                ));
+                    &mut events,
+                    event(
+                        &job_id,
+                        JobEventType::ItemFinished,
+                        Some(&item.id),
+                        &format!("Health status: {}", record.status.as_str()),
+                        &checked_at,
+                    ),
+                    streaming,
+                    emit_event,
+                )?;
                 results.push(record);
             }
             Err(err) => {
                 failed += 1;
-                events.push(event(
+                push_job_event(
+                    conn,
                     &job_id,
-                    JobEventType::Error,
-                    Some(item_id),
-                    &err.message,
-                    &now_iso(conn)?,
-                ));
+                    &mut events,
+                    event(
+                        &job_id,
+                        JobEventType::Error,
+                        Some(item_id),
+                        &err.message,
+                        &now_iso(conn)?,
+                    ),
+                    streaming,
+                    emit_event,
+                )?;
             }
         }
     }
 
-    let status = finish_status(results.len(), failed);
+    let status = if cancelled {
+        JobStatus::Cancelled
+    } else {
+        finish_status(results.len(), failed)
+    };
     let finished_at = now_iso(conn)?;
-    events.push(event(
-        &job_id,
-        JobEventType::Finished,
-        None,
-        "Health check job finished.",
-        &finished_at,
-    ));
+    if !cancelled {
+        push_job_event(
+            conn,
+            &job_id,
+            &mut events,
+            event(
+                &job_id,
+                JobEventType::Finished,
+                None,
+                "Health check job finished.",
+                &finished_at,
+            ),
+            streaming,
+            emit_event,
+        )?;
+    }
 
-    let job = insert_job(
+    let final_message = if cancelled {
+        "Health check job cancelled."
+    } else {
+        "Health check job finished."
+    };
+    let job = finish_job(
         conn,
         &job_id,
-        JobType::HealthCheck,
-        target_item_id(&item_ids),
         status,
-        "Health check job finished.",
+        final_message,
         &events,
-        &started_at,
         &finished_at,
+        streaming,
     )?;
-    activity::record_activity(
-        conn,
-        "health_check_finished",
-        "Health check job finished.",
-        json!({"jobId": job.id, "totalItems": item_ids.len(), "failed": failed}),
-    )?;
+    if !cancelled {
+        activity::record_activity(
+            conn,
+            "health_check_finished",
+            "Health check job finished.",
+            json!({"jobId": job.id, "totalItems": item_ids.len(), "failed": failed}),
+        )?;
+    }
 
     Ok(JobRunState {
         requirement_ids: requirement_ids(),
@@ -364,7 +499,7 @@ pub fn run_health_checks(
             succeeded: results.len(),
             failed,
             unknown,
-            partial: failed > 0 && !results.is_empty(),
+            partial: (failed > 0 && !results.is_empty()) || (cancelled && !results.is_empty()),
         },
         job,
         events,
@@ -373,6 +508,7 @@ pub fn run_health_checks(
     })
 }
 
+#[cfg(test)]
 pub fn run_version_check(
     conn: &Connection,
     request: JobItemRequest,
@@ -385,10 +521,34 @@ pub fn run_version_check(
     )
 }
 
+#[cfg(test)]
 pub fn run_version_checks(
     conn: &Connection,
     request: JobItemsRequest,
 ) -> Result<JobRunState, AppError> {
+    run_version_checks_inner(conn, request, "transcriptOnly", &mut |_| {})
+}
+
+pub fn run_version_checks_with_events<F>(
+    conn: &Connection,
+    request: JobItemsRequest,
+    mut emit_event: F,
+) -> Result<JobRunState, AppError>
+where
+    F: FnMut(&JobEventRecord),
+{
+    run_version_checks_inner(conn, request, "tauriEvent", &mut emit_event)
+}
+
+fn run_version_checks_inner<F>(
+    conn: &Connection,
+    request: JobItemsRequest,
+    streaming: &str,
+    emit_event: &mut F,
+) -> Result<JobRunState, AppError>
+where
+    F: FnMut(&JobEventRecord),
+{
     let item_ids = validate_job_item_ids(request.item_ids)?;
     let job_id = generated_id("job-version");
     let started_at = now_iso(conn)?;
@@ -399,18 +559,56 @@ pub fn run_version_checks(
         "Version check job started.",
         &started_at,
     )];
+    let _running_job = insert_started_job(
+        conn,
+        &job_id,
+        JobType::VersionCheck,
+        target_item_id(&item_ids),
+        "Version check job started.",
+        &events,
+        &started_at,
+        streaming,
+    )?;
+    emit_event(events.last().expect("started event exists"));
     let mut results = Vec::new();
     let mut failed = 0;
     let mut unknown = 0;
+    let mut cancelled = false;
 
     for item_id in &item_ids {
-        events.push(event(
+        if is_job_cancelled(conn, &job_id)? {
+            cancelled = true;
+            push_job_event(
+                conn,
+                &job_id,
+                &mut events,
+                event(
+                    &job_id,
+                    JobEventType::Cancelled,
+                    Some(item_id),
+                    "Job cancelled before processing the next item.",
+                    &now_iso(conn)?,
+                ),
+                streaming,
+                emit_event,
+            )?;
+            break;
+        }
+
+        push_job_event(
+            conn,
             &job_id,
-            JobEventType::ItemStarted,
-            Some(item_id),
-            "Checking cached version metadata.",
-            &now_iso(conn)?,
-        ));
+            &mut events,
+            event(
+                &job_id,
+                JobEventType::ItemStarted,
+                Some(item_id),
+                "Checking cached version metadata.",
+                &now_iso(conn)?,
+            ),
+            streaming,
+            emit_event,
+        )?;
 
         match catalog::get_catalog_item(conn, item_id) {
             Ok(item) => {
@@ -421,55 +619,87 @@ pub fn run_version_checks(
                 }
                 let record =
                     insert_version_result(conn, &job_id, &item.id, evaluation, &checked_at)?;
-                events.push(event(
+                push_job_event(
+                    conn,
                     &job_id,
-                    JobEventType::ItemFinished,
-                    Some(&item.id),
-                    &format!("Version status: {}", record.status.as_str()),
-                    &checked_at,
-                ));
+                    &mut events,
+                    event(
+                        &job_id,
+                        JobEventType::ItemFinished,
+                        Some(&item.id),
+                        &format!("Version status: {}", record.status.as_str()),
+                        &checked_at,
+                    ),
+                    streaming,
+                    emit_event,
+                )?;
                 results.push(record);
             }
             Err(err) => {
                 failed += 1;
-                events.push(event(
+                push_job_event(
+                    conn,
                     &job_id,
-                    JobEventType::Error,
-                    Some(item_id),
-                    &err.message,
-                    &now_iso(conn)?,
-                ));
+                    &mut events,
+                    event(
+                        &job_id,
+                        JobEventType::Error,
+                        Some(item_id),
+                        &err.message,
+                        &now_iso(conn)?,
+                    ),
+                    streaming,
+                    emit_event,
+                )?;
             }
         }
     }
 
-    let status = finish_status(results.len(), failed);
+    let status = if cancelled {
+        JobStatus::Cancelled
+    } else {
+        finish_status(results.len(), failed)
+    };
     let finished_at = now_iso(conn)?;
-    events.push(event(
-        &job_id,
-        JobEventType::Finished,
-        None,
-        "Version check job finished.",
-        &finished_at,
-    ));
+    if !cancelled {
+        push_job_event(
+            conn,
+            &job_id,
+            &mut events,
+            event(
+                &job_id,
+                JobEventType::Finished,
+                None,
+                "Version check job finished.",
+                &finished_at,
+            ),
+            streaming,
+            emit_event,
+        )?;
+    }
 
-    let job = insert_job(
+    let final_message = if cancelled {
+        "Version check job cancelled."
+    } else {
+        "Version check job finished."
+    };
+    let job = finish_job(
         conn,
         &job_id,
-        JobType::VersionCheck,
-        target_item_id(&item_ids),
         status,
-        "Version check job finished.",
+        final_message,
         &events,
-        &started_at,
         &finished_at,
+        streaming,
     )?;
-    activity::record_activity(
-        conn,
-        "version_check_finished",
-        "Version check job finished.",
-        json!({"jobId": job.id, "totalItems": item_ids.len(), "failed": failed}),
-    )?;
+    if !cancelled {
+        activity::record_activity(
+            conn,
+            "version_check_finished",
+            "Version check job finished.",
+            json!({"jobId": job.id, "totalItems": item_ids.len(), "failed": failed}),
+        )?;
+    }
 
     Ok(JobRunState {
         requirement_ids: requirement_ids(),
@@ -479,7 +709,7 @@ pub fn run_version_checks(
             succeeded: results.len(),
             failed,
             unknown,
-            partial: failed > 0 && !results.is_empty(),
+            partial: (failed > 0 && !results.is_empty()) || (cancelled && !results.is_empty()),
         },
         job,
         events,
@@ -538,6 +768,43 @@ pub fn cancel_job(
         job,
         event,
     })
+}
+
+pub fn get_job_detail(conn: &Connection, job_id: &str) -> Result<JobDetailState, AppError> {
+    let job_id = validate_job_id(job_id)?;
+    let job = get_job(conn, &job_id)?;
+    let metadata = get_job_metadata(conn, &job_id)?;
+    let mut events = metadata.events.unwrap_or_default();
+    events.truncate(100);
+    let health_results = get_health_results_for_job(conn, &job_id)?;
+    let version_results = get_version_results_for_job(conn, &job_id)?;
+    let summary = job_detail_summary(&job, &events, &health_results, &version_results);
+
+    Ok(JobDetailState {
+        requirement_ids: requirement_ids(),
+        workstream_ids: workstream_ids(),
+        job,
+        transcript: JobTranscriptSummary {
+            event_count: metadata.event_count.unwrap_or(events.len()),
+            persisted_event_count: events.len(),
+            streaming: metadata
+                .streaming
+                .unwrap_or_else(|| "transcriptOnly".to_string()),
+            external_execution: metadata.external_execution.unwrap_or(false),
+        },
+        events,
+        health_results,
+        version_results,
+        summary,
+    })
+}
+
+pub fn job_stream_event(event: JobEventRecord) -> JobStreamEvent {
+    JobStreamEvent {
+        requirement_ids: requirement_ids(),
+        workstream_ids: workstream_ids(),
+        event,
+    }
 }
 
 pub fn dashboard_health_summary(
@@ -622,6 +889,111 @@ pub fn dashboard_version_summary(
     }
 
     Ok(summary)
+}
+
+fn get_health_results_for_job(
+    conn: &Connection,
+    job_id: &str,
+) -> Result<Vec<HealthCheckRecord>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            r#"
+            SELECT id, item_id, status, safe_message, checked_at
+            FROM health_checks
+            WHERE json_extract(metadata_json, '$.jobId') = ?1
+            ORDER BY checked_at ASC
+            "#,
+        )
+        .map_err(|_| AppError::storage("Health check results could not be loaded."))?;
+
+    let rows = stmt
+        .query_map(params![job_id], |row| {
+            Ok(RawHealthCheckRecord {
+                id: row.get(0)?,
+                item_id: row.get(1)?,
+                status: row.get(2)?,
+                message: row.get(3)?,
+                checked_at: row.get(4)?,
+            })
+        })
+        .map_err(|_| AppError::storage("Health check results could not be loaded."))?;
+
+    let mut results = Vec::new();
+    for row in rows {
+        let raw = row.map_err(|_| AppError::storage("Health check result could not be read."))?;
+        results.push(HealthCheckRecord {
+            status: HealthStatus::from_db(&raw.status)?,
+            id: raw.id,
+            item_id: raw.item_id,
+            message: raw.message,
+            checked_at: raw.checked_at,
+        });
+    }
+
+    Ok(results)
+}
+
+fn get_version_results_for_job(
+    conn: &Connection,
+    job_id: &str,
+) -> Result<Vec<VersionCheckRecord>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            r#"
+            SELECT id, item_id, status, installed_version, latest_version, checked_at
+            FROM version_checks
+            WHERE json_extract(metadata_json, '$.jobId') = ?1
+            ORDER BY checked_at ASC
+            "#,
+        )
+        .map_err(|_| AppError::storage("Version check results could not be loaded."))?;
+
+    let rows = stmt
+        .query_map(params![job_id], |row| {
+            Ok(RawVersionCheckRecord {
+                id: row.get(0)?,
+                item_id: row.get(1)?,
+                status: row.get(2)?,
+                installed_version: row.get(3)?,
+                latest_version: row.get(4)?,
+                checked_at: row.get(5)?,
+            })
+        })
+        .map_err(|_| AppError::storage("Version check results could not be loaded."))?;
+
+    let mut results = Vec::new();
+    for row in rows {
+        let raw = row.map_err(|_| AppError::storage("Version check result could not be read."))?;
+        results.push(VersionCheckRecord {
+            status: VersionStatus::from_db(&raw.status)?,
+            id: raw.id,
+            item_id: raw.item_id,
+            installed_version: raw.installed_version,
+            latest_version: raw.latest_version,
+            checked_at: raw.checked_at,
+        });
+    }
+
+    Ok(results)
+}
+
+#[derive(Debug)]
+struct RawHealthCheckRecord {
+    id: String,
+    item_id: String,
+    status: String,
+    message: String,
+    checked_at: String,
+}
+
+#[derive(Debug)]
+struct RawVersionCheckRecord {
+    id: String,
+    item_id: String,
+    status: String,
+    installed_version: String,
+    latest_version: String,
+    checked_at: String,
 }
 
 #[cfg(test)]
@@ -719,24 +1091,17 @@ fn insert_version_result(
     })
 }
 
-fn insert_job(
+fn insert_started_job(
     conn: &Connection,
     job_id: &str,
     job_type: JobType,
     target_item_id: Option<String>,
-    status: JobStatus,
     message: &str,
     events: &[JobEventRecord],
     started_at: &str,
-    finished_at: &str,
+    streaming: &str,
 ) -> Result<JobRecord, AppError> {
     let message = safe_text(message);
-    let metadata = json!({
-        "events": events,
-        "eventCount": events.len(),
-        "streaming": "transcriptOnly",
-        "externalExecution": false
-    });
 
     conn.execute(
         r#"
@@ -747,25 +1112,102 @@ fn insert_job(
           status,
           safe_message,
           metadata_json,
-          started_at,
-          finished_at
+          started_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
         "#,
         params![
             job_id,
             job_type.as_str(),
             target_item_id,
-            status.as_str(),
+            JobStatus::Running.as_str(),
             message,
-            metadata.to_string(),
-            started_at,
-            finished_at
+            job_metadata_json(events, streaming),
+            started_at
         ],
     )
-    .map_err(|_| AppError::storage("Job record could not be saved."))?;
+    .map_err(|_| AppError::storage("Job record could not be started."))?;
 
     get_job(conn, job_id)
+}
+
+fn finish_job(
+    conn: &Connection,
+    job_id: &str,
+    status: JobStatus,
+    message: &str,
+    events: &[JobEventRecord],
+    finished_at: &str,
+    streaming: &str,
+) -> Result<JobRecord, AppError> {
+    conn.execute(
+        r#"
+        UPDATE activity_jobs
+        SET status = ?1,
+            safe_message = ?2,
+            metadata_json = ?3,
+            finished_at = ?4,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE id = ?5
+        "#,
+        params![
+            status.as_str(),
+            safe_text(message),
+            job_metadata_json(events, streaming),
+            finished_at,
+            job_id
+        ],
+    )
+    .map_err(|_| AppError::storage("Job record could not be finished."))?;
+
+    get_job(conn, job_id)
+}
+
+fn push_job_event<F>(
+    conn: &Connection,
+    job_id: &str,
+    events: &mut Vec<JobEventRecord>,
+    event: JobEventRecord,
+    streaming: &str,
+    emit_event: &mut F,
+) -> Result<(), AppError>
+where
+    F: FnMut(&JobEventRecord),
+{
+    events.push(event);
+    update_job_metadata(conn, job_id, events, streaming)?;
+    emit_event(events.last().expect("pushed event exists"));
+    Ok(())
+}
+
+fn update_job_metadata(
+    conn: &Connection,
+    job_id: &str,
+    events: &[JobEventRecord],
+    streaming: &str,
+) -> Result<(), AppError> {
+    conn.execute(
+        r#"
+        UPDATE activity_jobs
+        SET metadata_json = ?1,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE id = ?2
+        "#,
+        params![job_metadata_json(events, streaming), job_id],
+    )
+    .map_err(|_| AppError::storage("Job event metadata could not be saved."))?;
+
+    Ok(())
+}
+
+fn job_metadata_json(events: &[JobEventRecord], streaming: &str) -> String {
+    json!({
+        "events": events,
+        "eventCount": events.len(),
+        "streaming": streaming,
+        "externalExecution": false
+    })
+    .to_string()
 }
 
 fn get_job(conn: &Connection, job_id: &str) -> Result<JobRecord, AppError> {
@@ -806,6 +1248,35 @@ fn get_job(conn: &Connection, job_id: &str) -> Result<JobRecord, AppError> {
         started_at: row.started_at,
         finished_at: row.finished_at,
     })
+}
+
+fn is_job_cancelled(conn: &Connection, job_id: &str) -> Result<bool, AppError> {
+    let status = conn
+        .query_row(
+            "SELECT status FROM activity_jobs WHERE id = ?1",
+            params![job_id],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|_| AppError::storage("Job status could not be loaded."))?
+        .ok_or_else(|| AppError::validation("Job was not found."))?;
+
+    Ok(JobStatus::from_db(&status)? == JobStatus::Cancelled)
+}
+
+fn get_job_metadata(conn: &Connection, job_id: &str) -> Result<JobMetadata, AppError> {
+    let metadata_json = conn
+        .query_row(
+            "SELECT metadata_json FROM activity_jobs WHERE id = ?1",
+            params![job_id],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|_| AppError::storage("Job metadata could not be loaded."))?
+        .ok_or_else(|| AppError::validation("Job was not found."))?;
+
+    serde_json::from_str::<JobMetadata>(&metadata_json)
+        .map_err(|_| AppError::storage("Job metadata could not be parsed."))
 }
 
 fn evaluate_health(item: &CatalogItemRecord) -> HealthEvaluation {
@@ -910,6 +1381,55 @@ fn finish_status(success_count: usize, failed_count: usize) -> JobStatus {
         (0, _) => JobStatus::Failed,
         (_, 0) => JobStatus::Succeeded,
         _ => JobStatus::Partial,
+    }
+}
+
+fn job_detail_summary(
+    job: &JobRecord,
+    events: &[JobEventRecord],
+    health_results: &[HealthCheckRecord],
+    version_results: &[VersionCheckRecord],
+) -> JobRunSummary {
+    let succeeded = health_results.len() + version_results.len();
+    let failed = events
+        .iter()
+        .filter(|event| event.event_type == JobEventType::Error)
+        .count();
+    let unknown = health_results
+        .iter()
+        .filter(|result| result.status == HealthStatus::Unknown)
+        .count()
+        + version_results
+            .iter()
+            .filter(|result| result.status == VersionStatus::Unknown)
+            .count();
+
+    let mut item_ids = HashSet::new();
+    for event in events {
+        if matches!(
+            event.event_type,
+            JobEventType::ItemStarted | JobEventType::ItemFinished | JobEventType::Error
+        ) {
+            if let Some(item_id) = &event.item_id {
+                item_ids.insert(item_id.clone());
+            }
+        }
+    }
+    if let Some(item_id) = &job.target_item_id {
+        item_ids.insert(item_id.clone());
+    }
+    let total_items = if item_ids.is_empty() {
+        succeeded + failed
+    } else {
+        item_ids.len()
+    };
+
+    JobRunSummary {
+        total_items,
+        succeeded,
+        failed,
+        unknown,
+        partial: job.status == JobStatus::Partial || (failed > 0 && succeeded > 0),
     }
 }
 
@@ -1107,6 +1627,55 @@ mod tests {
     }
 
     #[test]
+    fn batch_health_check_can_be_cancelled_between_items() {
+        let path = storage::test_database_path("jobs-health-running-cancel");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+        let mut streamed = Vec::new();
+        let mut cancelled = false;
+
+        let state = run_health_checks_with_events(
+            &conn,
+            JobItemsRequest {
+                item_ids: vec![
+                    catalog_state.items[0].id.clone(),
+                    catalog_state.items[1].id.clone(),
+                ],
+            },
+            |event| {
+                streamed.push(event.clone());
+                if event.event_type == JobEventType::ItemFinished && !cancelled {
+                    cancel_job(
+                        &conn,
+                        JobCancelRequest {
+                            job_id: event.job_id.clone(),
+                        },
+                    )
+                    .expect("running job should accept cancellation");
+                    cancelled = true;
+                }
+            },
+        )
+        .expect("batch health check should return cancelled state");
+
+        assert_eq!(state.job.status, JobStatus::Cancelled);
+        assert_eq!(state.health_results.len(), 1);
+        assert!(state.summary.partial);
+        assert!(streamed
+            .iter()
+            .any(|event| event.event_type == JobEventType::Cancelled));
+        let payload = job_stream_event(streamed[0].clone());
+        assert_eq!(payload.requirement_ids, vec!["REQ-005"]);
+        assert_eq!(payload.workstream_ids, vec!["WS-05"]);
+        assert_eq!(payload.event.job_id, state.job.id);
+
+        let detail = get_job_detail(&conn, &state.job.id).expect("job detail should load");
+        assert_eq!(detail.job.status, JobStatus::Cancelled);
+        assert_eq!(detail.transcript.streaming, "tauriEvent");
+        assert_eq!(detail.health_results.len(), 1);
+    }
+
+    #[test]
     fn job_item_ids_reject_path_like_values() {
         let path = storage::test_database_path("jobs-invalid-id");
         let conn = storage::open_database(&path).expect("test database should open");
@@ -1139,6 +1708,52 @@ mod tests {
 
         assert_eq!(state.job.status, JobStatus::Cancelled);
         assert_eq!(state.event.event_type, JobEventType::Cancelled);
+    }
+
+    #[test]
+    fn job_detail_loads_transcript_results_and_summary() {
+        let path = storage::test_database_path("jobs-detail");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+
+        let run = run_health_checks(
+            &conn,
+            JobItemsRequest {
+                item_ids: vec![
+                    catalog_state.items[0].id.clone(),
+                    "missing-item".to_string(),
+                ],
+            },
+        )
+        .expect("health check should run");
+
+        let detail = get_job_detail(&conn, &run.job.id).expect("job detail should load");
+
+        assert_eq!(detail.job.id, run.job.id);
+        assert_eq!(detail.job.status, JobStatus::Partial);
+        assert_eq!(detail.transcript.streaming, "transcriptOnly");
+        assert!(!detail.transcript.external_execution);
+        assert_eq!(detail.transcript.persisted_event_count, detail.events.len());
+        assert_eq!(detail.health_results.len(), 1);
+        assert_eq!(detail.summary.total_items, 2);
+        assert_eq!(detail.summary.succeeded, 1);
+        assert_eq!(detail.summary.failed, 1);
+        assert!(detail.summary.partial);
+        assert!(detail
+            .events
+            .iter()
+            .any(|event| event.event_type == JobEventType::Error));
+    }
+
+    #[test]
+    fn job_detail_rejects_path_like_job_id() {
+        let path = storage::test_database_path("jobs-detail-invalid-id");
+        let conn = storage::open_database(&path).expect("test database should open");
+
+        let err = get_job_detail(&conn, "/Users/alice/.codex")
+            .expect_err("path-like job ids should be rejected");
+
+        assert_eq!(err.code, "VALIDATION_ERROR");
     }
 
     #[test]

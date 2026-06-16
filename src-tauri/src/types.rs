@@ -83,6 +83,7 @@ pub struct ActivitySummary {
     pub event_type: String,
     pub message: String,
     pub timestamp: String,
+    pub job_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

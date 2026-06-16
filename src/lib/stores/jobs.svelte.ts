@@ -1,21 +1,32 @@
+import { listen } from '@tauri-apps/api/event';
 import {
+  hasTauriIpc,
   healthCheck,
   healthCheckMany,
   jobsCancel,
   versionCheck,
   versionCheckMany
 } from '$lib/api/commands';
-import type { AppError, JobCancelState, JobRunState } from '$lib/types/ipc';
+import type { AppError, JobCancelState, JobRunState, JobStreamEvent } from '$lib/types/ipc';
+
+const JOB_EVENT_NAME = 'mcp-job-event';
 
 type JobsState = {
   lastRun?: JobRunState;
   lastCancel?: JobCancelState;
+  activeJobId?: string;
+  streamEvents: JobRunState['events'];
   loading: boolean;
+  streaming: boolean;
+  cancelling: boolean;
   error?: AppError;
 };
 
 export const jobsState = $state<JobsState>({
-  loading: false
+  streamEvents: [],
+  loading: false,
+  streaming: false,
+  cancelling: false
 });
 
 export async function runHealthCheck(itemId: string): Promise<void> {
@@ -35,31 +46,50 @@ export async function runVersionCheckMany(itemIds: string[]): Promise<void> {
 }
 
 export async function cancelJob(jobId: string): Promise<void> {
-  jobsState.loading = true;
+  jobsState.cancelling = true;
   jobsState.error = undefined;
 
   try {
     const response = await jobsCancel({ jobId });
     jobsState.lastCancel = response.data;
+    jobsState.streamEvents = [...jobsState.streamEvents, response.data.event];
   } catch (error) {
     jobsState.error = normalizeAppError(error);
   } finally {
-    jobsState.loading = false;
+    jobsState.cancelling = false;
   }
 }
 
 async function runJob(action: () => Promise<{ data: JobRunState }>): Promise<void> {
   jobsState.loading = true;
+  jobsState.streaming = false;
+  jobsState.cancelling = false;
+  jobsState.activeJobId = undefined;
+  jobsState.streamEvents = [];
   jobsState.error = undefined;
+  const unlisten = hasTauriIpc() ? await listenForJobEvents() : undefined;
 
   try {
     const response = await action();
     jobsState.lastRun = response.data;
+    jobsState.streamEvents = response.data.events;
   } catch (error) {
     jobsState.error = normalizeAppError(error);
   } finally {
+    unlisten?.();
     jobsState.loading = false;
+    jobsState.streaming = false;
+    jobsState.activeJobId = undefined;
   }
+}
+
+async function listenForJobEvents(): Promise<(() => void) | undefined> {
+  return listen<JobStreamEvent>(JOB_EVENT_NAME, (message) => {
+    const event = message.payload.event;
+    jobsState.streaming = true;
+    jobsState.activeJobId = event.jobId;
+    jobsState.streamEvents = [...jobsState.streamEvents, event].slice(-100);
+  });
 }
 
 function normalizeAppError(error: unknown): AppError {

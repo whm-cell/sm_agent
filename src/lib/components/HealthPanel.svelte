@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { Activity, HeartPulse, PlayCircle, RefreshCw, Tags } from '@lucide/svelte';
+  import {
+    Activity,
+    HeartPulse,
+    ListTree,
+    PlayCircle,
+    RefreshCw,
+    Square,
+    Tags
+  } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { catalogList, catalogSeedSamples } from '$lib/api/commands';
   import {
@@ -7,9 +15,10 @@
     runHealthCheckMany,
     runVersionCheck,
     runVersionCheckMany,
+    cancelJob,
     jobsState
   } from '$lib/stores/jobs.svelte';
-  import { loadActivity } from '$lib/stores/activity.svelte';
+  import { loadActivity, loadActivityJob } from '$lib/stores/activity.svelte';
   import { loadDashboardSummary } from '$lib/stores/dashboard.svelte';
   import type { AppError, CatalogState } from '$lib/types/ipc';
 
@@ -19,6 +28,7 @@
 
   const itemIds = $derived(catalog?.items.map((item) => item.id) ?? []);
   const canRun = $derived(itemIds.length > 0 && !jobsState.loading);
+  const liveEvents = $derived(jobsState.streamEvents);
 
   onMount(() => {
     void refreshCatalog();
@@ -107,6 +117,15 @@
       <PlayCircle size={16} aria-hidden="true" />
       <span>Run Versions</span>
     </button>
+    <button
+      type="button"
+      onclick={() => jobsState.activeJobId && cancelJob(jobsState.activeJobId)}
+      disabled={!jobsState.loading || !jobsState.activeJobId || jobsState.cancelling}
+      title="Cancel running job"
+    >
+      <Square size={14} aria-hidden="true" />
+      <span>{jobsState.cancelling ? 'Cancelling' : 'Cancel'}</span>
+    </button>
   </div>
 
   {#if error || jobsState.error}
@@ -149,7 +168,31 @@
         <Activity size={16} aria-hidden="true" />
         <h2>Last Job</h2>
       </div>
-      {#if jobsState.lastRun}
+      {#if jobsState.loading && liveEvents.length > 0}
+        <div class="last-job-header">
+          <span>{jobsState.activeJobId}</span>
+          <strong>Streaming</strong>
+        </div>
+        <div class="event-list">
+          {#each liveEvents as event}
+            <div>
+              <span>{event.eventType}</span>
+              <p>{event.message}</p>
+            </div>
+          {/each}
+        </div>
+      {:else if jobsState.lastRun}
+        <div class="last-job-header">
+          <span>{jobsState.lastRun.job.id}</span>
+          <button
+            type="button"
+            onclick={() => jobsState.lastRun && loadActivityJob(jobsState.lastRun.job.id)}
+            title="Open job detail"
+          >
+            <ListTree size={15} aria-hidden="true" />
+            <span>Detail</span>
+          </button>
+        </div>
         <dl>
           <div>
             <dt>Status</dt>
@@ -257,9 +300,32 @@
 
   .item-list,
   .event-list,
-  dl {
+  dl,
+  .last-job-header {
     display: grid;
     gap: 8px;
+  }
+
+  .last-job-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .last-job-header > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .last-job-header strong {
+    color: var(--color-accent);
+    font-size: 12px;
+  }
+
+  .last-job-header button {
+    min-height: 30px;
   }
 
   .item-row {

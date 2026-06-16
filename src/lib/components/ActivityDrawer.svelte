@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ChevronDown, ChevronUp } from '@lucide/svelte';
+  import { ChevronDown, ChevronUp, X } from '@lucide/svelte';
+  import { activityStore, clearActivityJob, loadActivityJob } from '$lib/stores/activity.svelte';
   import type { ActivitySummary } from '$lib/types/ipc';
 
   let {
@@ -27,13 +28,64 @@
   {#if expanded}
     <div class="events">
       {#each activity as event}
-        <article>
+        <button
+          type="button"
+          class="event-row"
+          class:selectable={Boolean(event.jobId)}
+          disabled={!event.jobId}
+          onclick={() => event.jobId && loadActivityJob(event.jobId)}
+          title={event.jobId ? 'Open job detail' : event.eventType}
+        >
           <span>{event.eventType}</span>
           <p>{event.message}</p>
           <time datetime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString()}</time>
-        </article>
+        </button>
       {/each}
     </div>
+
+    {#if activityStore.detailLoading}
+      <div class="job-detail loading">Loading job detail...</div>
+    {:else if activityStore.selectedJob}
+      <section class="job-detail" aria-label="Activity job detail">
+        <div class="detail-header">
+          <div>
+            <strong>{activityStore.selectedJob.job.jobType}</strong>
+            <span>{activityStore.selectedJob.job.id}</span>
+          </div>
+          <button type="button" onclick={clearActivityJob} title="Close job detail">
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
+
+        <dl>
+          <div>
+            <dt>Status</dt>
+            <dd>{activityStore.selectedJob.job.status}</dd>
+          </div>
+          <div>
+            <dt>Items</dt>
+            <dd>{activityStore.selectedJob.summary.succeeded}/{activityStore.selectedJob.summary.totalItems}</dd>
+          </div>
+          <div>
+            <dt>Events</dt>
+            <dd>{activityStore.selectedJob.transcript.persistedEventCount}/{activityStore.selectedJob.transcript.eventCount}</dd>
+          </div>
+          <div>
+            <dt>Streaming</dt>
+            <dd>{activityStore.selectedJob.transcript.streaming}</dd>
+          </div>
+        </dl>
+
+        <div class="detail-events">
+          {#each activityStore.selectedJob.events as event}
+            <div>
+              <span>{event.eventType}</span>
+              <p>{event.message}</p>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
   {/if}
 </section>
 
@@ -76,19 +128,35 @@
     border-top: 1px solid var(--color-border);
   }
 
-  article {
+  .event-row {
     display: grid;
     grid-template-columns: 96px minmax(0, 1fr) 88px;
     gap: 12px;
     align-items: center;
     min-height: 42px;
     padding: 0 16px;
+    border: 0;
     border-bottom: 1px solid var(--color-border);
+    background: transparent;
     color: var(--color-muted);
     font-size: 12px;
+    font: inherit;
+    text-align: left;
   }
 
-  article p {
+  .event-row.selectable {
+    cursor: pointer;
+  }
+
+  .event-row.selectable:hover {
+    background: rgba(9, 105, 218, 0.04);
+  }
+
+  .event-row:disabled {
+    cursor: default;
+  }
+
+  .event-row p {
     overflow: hidden;
     margin: 0;
     color: var(--color-text);
@@ -96,12 +164,129 @@
     white-space: nowrap;
   }
 
-  article span {
+  .event-row span,
+  .detail-events span {
     font-family: var(--font-mono);
     text-transform: uppercase;
   }
 
   time {
     text-align: right;
+  }
+
+  .job-detail {
+    display: grid;
+    gap: 12px;
+    max-height: 260px;
+    overflow: auto;
+    padding: 14px 16px;
+    border-top: 1px solid var(--color-border);
+    background: #f8fafc;
+  }
+
+  .job-detail.loading {
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+
+  .detail-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .detail-header strong,
+  .detail-header span {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-header strong {
+    font-size: 13px;
+  }
+
+  .detail-header span,
+  dt,
+  .detail-events p {
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+
+  .detail-header button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+  }
+
+  dl div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  dt,
+  dd {
+    margin: 0;
+  }
+
+  dd {
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .detail-events {
+    display: grid;
+    gap: 6px;
+  }
+
+  .detail-events div {
+    display: grid;
+    gap: 3px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .detail-events p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-events span {
+    color: var(--color-text);
+    font-size: 11px;
+  }
+
+  @media (max-width: 640px) {
+    .event-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 3px;
+      padding: 8px 16px;
+    }
+
+    time {
+      text-align: left;
+    }
+
+    dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 </style>

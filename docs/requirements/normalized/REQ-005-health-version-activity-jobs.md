@@ -57,7 +57,7 @@ PRD 要求来源同步、健康检查、版本检测和索引构建等耗时操�
 
 - MCP stdio/http 初始化可能有副作用风险；STAGE-04 首切片已不做真实 initialize，仅用 cached metadata fake/local adapter 建立 job/result/history boundary。
 - 环境变量缺失只能提示，不应读取或输出用户 secret 值。
-- 首切片已完成 typed event transcript、local health/version result persistence、Activity safe log、Health & Versions UI 和 Dashboard rollup；真实 streaming/cancellation 仍待后续切片。
+- 已完成 typed event transcript、local health/version result persistence、Activity safe log、Health & Versions UI、Dashboard rollup、`activity_get(job_id)` detail、Tauri `mcp-job-event` stream 和 item-boundary running cancellation；批量并发上限真实调度仍待后续切片。
 
 ## 关联工作流
 

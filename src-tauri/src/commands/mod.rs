@@ -6,7 +6,7 @@ mod jobs;
 mod settings;
 mod sources;
 
-pub use activity::activity_list;
+pub use activity::{activity_get, activity_list};
 pub use catalog::{catalog_get, catalog_list, catalog_search, catalog_seed_samples};
 pub use dashboard::dashboard_summary;
 pub use favorites::{

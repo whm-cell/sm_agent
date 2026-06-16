@@ -2,7 +2,7 @@
 
 更新时间：2026-06-16
 当前阶段：STAGE-04
-当前模式：Codex-first harness + Health/Version JobRunner first slice complete
+当前模式：Codex-first harness + Health/Version JobRunner streaming/cancel slice verified
 
 ## 作用
 
@@ -22,16 +22,16 @@
 
 - Harness、PRD traceability、`REQDOC-001/002`、product standards 和 ADR-001/002/003 已落地；`REQ-001..004 / WS-01..04 / STAGE-00..03` 已完成。
 - 已完成能力：Tauri/Svelte/Rust shell、backend-owned SQLite、settings/sources/catalog/favorites/activity、local/custom/Official/GitHub source sync、Discover bridge、Favorites note/tags、JSON import/export、Dashboard cache summary 和 Detail metadata insights。
-- `REQ-005 / WS-05 / STAGE-04` 已启动：首切片已完成 JobRunner typed event transcript、fake/local health/version adapter、SQLite result persistence、Activity safe log、Health & Versions UI 和 Dashboard rollup。
+- `REQ-005 / WS-05 / STAGE-04` 已启动：已完成 JobRunner typed event transcript、fake/local health/version adapter、SQLite result persistence、Activity safe log、Health & Versions UI、Dashboard rollup、`activity_get(job_id)` detail、Tauri `mcp-job-event` stream 和 item-boundary running cancellation。
 
 ## 当前活跃队列
 
-1. 继续 `REQ-005 / WS-05 / STAGE-04`：补真实 streaming subscription、running cancellation token 和 `activity_get(job_id)`。
+1. 继续 `REQ-005 / WS-05 / STAGE-04`：补批量并发上限真实调度。
 2. 后续 UI 可补 Favorites health/version filter 和 richer Health & Versions history。
 
 ## 当前风险与阻塞
 
-- 已有首版 local health/version job；仍没有真实 MCP initialize、running cancellation token、AI explain 或安装/配置能力。
+- 已有首版 local health/version job、Tauri event stream 和 item-boundary cancellation；仍没有真实 MCP initialize、AI explain 或安装/配置能力。
 - 不得真实执行 MCP tools、skill scripts、package installs、arbitrary shell、AI provider calls 或客户端配置写入。
 - Network source sync 已受 Settings/source 双 gate、HTTPS/SSRF/redirect/timeout/cap/TTL/stale/force refresh 约束；当前不使用 token，不二次拉取 README/release/tag。
 - SQLite 已通过 ADR-002 采纳为 Rust backend-owned storage；secret storage 已通过 ADR-003 采纳为 reference-only boundary，新增 Tauri plugin/capability 前需更新 standards/ADR。
@@ -57,8 +57,8 @@
 - STAGE-01 不引入 keyring dependency 或 Tauri keyring plugin；后续真实 secret value 只能由 Rust backend 按 reference id 访问系统 keyring 或等价安全存储，frontend 不获得 secret get/set capability。
 - STAGE-02 adapter/Discover 验证覆盖 Official/GitHub parser、network gates、cache/TTL/stale/force refresh、SSRF/cap、duplicate upsert 和 Playwright responsive smoke。
 - STAGE-03 已完成 Favorites note/tags、JSON payload-only import/export、Dashboard cache summary 和 Detail metadata insights；Detail 只渲染 redacted typed DTO，不展示 raw metadata JSON、raw HTML 或外部 README/release/tag。
-- STAGE-04 首切片已完成 `health_check(_many)`、`version_check(_many)`、`jobs_cancel` typed commands；结果来自 cached metadata，写入 `activity_jobs`、`health_checks`、`version_checks` 和 Activity safe log，Dashboard 显示 health/version rollup。
-- STAGE-04 首切片验证已覆盖 Rust tests、Svelte check/build、Tauri debug no-bundle build、Playwright 1280px/390px browser smoke、requirements/governance/context/code-shape checks 和 `git diff --check`。
+- STAGE-04 已完成 `health_check(_many)`、`version_check(_many)`、`jobs_cancel` 和 `activity_get(job_id)` typed commands；结果来自 cached metadata，写入 `activity_jobs`、`health_checks`、`version_checks` 和 Activity safe log，Dashboard 显示 health/version rollup，Activity drawer 可打开 job detail，Health & Versions 可显示 live stream events 并发起 Cancel。
+- STAGE-04 验证已覆盖 Rust tests、Svelte check/build、Tauri debug no-bundle build、Playwright Health flow / Last Job Detail / Activity job detail 1280px/390px browser smoke、requirements/governance/context/code-shape checks 和 `git diff --check`。
 
 ## 更新规则
 

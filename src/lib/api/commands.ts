@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
   CommandResponse,
+  ActivityGetRequest,
   ActivitySummary,
   CatalogGetRequest,
   CatalogGetState,
@@ -16,6 +17,7 @@ import type {
   HealthCheckRecord,
   JobCancelRequest,
   JobCancelState,
+  JobDetailState,
   JobItemRequest,
   JobItemsRequest,
   JobRunState,
@@ -49,6 +51,7 @@ let browserPreviewFavorites: FavoritesState = defaultBrowserPreviewFavorites([])
 let browserPreviewActivity: ActivitySummary[] = [];
 let browserPreviewHealthResults: HealthCheckRecord[] = [];
 let browserPreviewVersionResults: VersionCheckRecord[] = [];
+let browserPreviewJobRuns: JobRunState[] = [];
 
 export function hasTauriIpc(): boolean {
   return typeof window !== 'undefined' && window.__TAURI_INTERNALS__ !== undefined;
@@ -246,6 +249,37 @@ export async function activityList(): Promise<CommandResponse<ActivitySummary[]>
     ok: true,
     sideEffect: 'readOnlyMock',
     data: browserPreviewActivity
+  };
+}
+
+export async function activityGet(
+  request: ActivityGetRequest
+): Promise<CommandResponse<JobDetailState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<JobDetailState>>('activity_get', { request });
+  }
+
+  const run = browserPreviewJobRuns.find((jobRun) => jobRun.job.id === request.jobId);
+  if (!run) {
+    throw {
+      code: 'VALIDATION_ERROR',
+      message: 'Job was not found.',
+      retryable: false
+    };
+  }
+
+  return {
+    ok: true,
+    sideEffect: 'readOnly',
+    data: {
+      ...run,
+      transcript: {
+        eventCount: run.events.length,
+        persistedEventCount: run.events.length,
+        streaming: 'transcriptOnly',
+        externalExecution: false
+      }
+    }
   };
 }
 
@@ -931,9 +965,12 @@ function runPreviewHealthJob(itemIds: string[]): JobRunState {
     message: 'Health check job finished.',
     timestamp: new Date().toISOString()
   });
-  recordPreviewActivity('health_check_finished', 'Health check job finished.');
 
-  return previewJobRunState(jobId, 'healthCheck', itemIds, events, results, [], failed, unknown);
+  const state = previewJobRunState(jobId, 'healthCheck', itemIds, events, results, [], failed, unknown);
+  browserPreviewJobRuns = [...browserPreviewJobRuns, state].slice(-50);
+  recordPreviewActivity('health_check_finished', 'Health check job finished.', jobId);
+
+  return state;
 }
 
 function runPreviewVersionJob(itemIds: string[]): JobRunState {
@@ -1008,9 +1045,12 @@ function runPreviewVersionJob(itemIds: string[]): JobRunState {
     message: 'Version check job finished.',
     timestamp: new Date().toISOString()
   });
-  recordPreviewActivity('version_check_finished', 'Version check job finished.');
 
-  return previewJobRunState(jobId, 'versionCheck', itemIds, events, [], results, failed, unknown);
+  const state = previewJobRunState(jobId, 'versionCheck', itemIds, events, [], results, failed, unknown);
+  browserPreviewJobRuns = [...browserPreviewJobRuns, state].slice(-50);
+  recordPreviewActivity('version_check_finished', 'Version check job finished.', jobId);
+
+  return state;
 }
 
 function previewJobRunState(
@@ -1062,14 +1102,15 @@ function normalizeVersion(value: string): string {
   return value.trim().replace(/^v/i, '').toLowerCase();
 }
 
-function recordPreviewActivity(eventType: string, message: string): void {
+function recordPreviewActivity(eventType: string, message: string, jobId?: string): void {
   browserPreviewActivity = [
     ...browserPreviewActivity,
     {
       id: `browser-preview-${eventType}-${Date.now()}`,
       eventType,
       message,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      jobId
     }
   ].slice(-50);
 }

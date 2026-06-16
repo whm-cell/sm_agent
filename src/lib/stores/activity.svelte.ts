@@ -1,9 +1,11 @@
-import { activityList, hasTauriIpc } from '$lib/api/commands';
-import type { ActivitySummary, AppError } from '$lib/types/ipc';
+import { activityGet, activityList, hasTauriIpc } from '$lib/api/commands';
+import type { ActivitySummary, AppError, JobDetailState } from '$lib/types/ipc';
 
 type ActivityStoreState = {
   activity: ActivitySummary[];
+  selectedJob?: JobDetailState;
   loading: boolean;
+  detailLoading: boolean;
   error?: AppError;
   source: 'tauri' | 'browserPreview';
 };
@@ -11,6 +13,7 @@ type ActivityStoreState = {
 export const activityStore = $state<ActivityStoreState>({
   activity: [],
   loading: false,
+  detailLoading: false,
   source: 'browserPreview'
 });
 
@@ -27,6 +30,25 @@ export async function loadActivity(): Promise<void> {
   } finally {
     activityStore.loading = false;
   }
+}
+
+export async function loadActivityJob(jobId: string): Promise<void> {
+  activityStore.detailLoading = true;
+  activityStore.error = undefined;
+
+  try {
+    const response = await activityGet({ jobId });
+    activityStore.selectedJob = response.data;
+    activityStore.source = hasTauriIpc() ? 'tauri' : 'browserPreview';
+  } catch (error) {
+    activityStore.error = normalizeAppError(error);
+  } finally {
+    activityStore.detailLoading = false;
+  }
+}
+
+export function clearActivityJob(): void {
+  activityStore.selectedJob = undefined;
 }
 
 function normalizeAppError(error: unknown): AppError {
