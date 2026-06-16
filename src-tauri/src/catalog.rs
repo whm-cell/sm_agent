@@ -15,6 +15,8 @@ const MAX_CATALOG_ID_LENGTH: usize = 120;
 const MAX_CATALOG_NAME_LENGTH: usize = 120;
 const MAX_CATALOG_SUMMARY_LENGTH: usize = 500;
 const MAX_SEARCH_QUERY_LENGTH: usize = 120;
+const MAX_METADATA_INSIGHT_ITEMS: usize = 8;
+const MAX_METADATA_INSIGHT_LENGTH: usize = 120;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -42,8 +44,18 @@ impl CatalogItemType {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct CatalogMetadataFact {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct CatalogMetadataSummary {
     pub keys: Vec<String>,
+    pub capabilities: Vec<String>,
+    pub provenance: Vec<CatalogMetadataFact>,
+    pub safety: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -349,30 +361,212 @@ pub fn upsert_catalog_item(conn: &Connection, draft: CatalogItemDraft) -> Result
 }
 
 fn catalog_from_raw(raw: RawCatalogRow) -> Result<CatalogItemRecord, AppError> {
+    let item_type = CatalogItemType::from_db(&raw.item_type)?;
+    let metadata = metadata_summary(&raw.metadata_json, &item_type);
+
     Ok(CatalogItemRecord {
         id: raw.id,
         source_id: raw.source_id,
         source_label: raw.source_label,
         name: raw.name,
-        item_type: CatalogItemType::from_db(&raw.item_type)?,
+        item_type,
         summary: redaction::redact_for_display(&raw.summary),
-        metadata: metadata_summary(&raw.metadata_json),
+        metadata,
         created_at: raw.created_at,
         updated_at: raw.updated_at,
     })
 }
 
-fn metadata_summary(metadata_json: &str) -> CatalogMetadataSummary {
-    let keys = serde_json::from_str::<Value>(metadata_json)
+fn metadata_summary(metadata_json: &str, item_type: &CatalogItemType) -> CatalogMetadataSummary {
+    let object = serde_json::from_str::<Value>(metadata_json)
         .ok()
-        .and_then(|value| {
-            value
-                .as_object()
-                .map(|object| object.keys().cloned().collect())
-        })
+        .and_then(|value| value.as_object().cloned())
         .unwrap_or_default();
+    let mut keys = Vec::new();
+    for key in object.keys() {
+        if let Some(safe_key) = safe_metadata_key(key) {
+            push_unique(&mut keys, safe_key);
+        }
+    }
+    keys.sort();
+    keys.truncate(MAX_METADATA_INSIGHT_ITEMS);
 
-    CatalogMetadataSummary { keys }
+    CatalogMetadataSummary {
+        keys,
+        capabilities: capability_summary(&object),
+        provenance: provenance_summary(&object),
+        safety: safety_summary(&object, item_type),
+    }
+}
+
+fn capability_summary(object: &serde_json::Map<String, Value>) -> Vec<String> {
+    let mut capabilities = Vec::new();
+
+    for key in ["capability", "capabilities", "packageNames", "topics"] {
+        if let Some(value) = object.get(key) {
+            for text in metadata_values(value) {
+                push_unique(&mut capabilities, text);
+            }
+        }
+    }
+
+    for (key, label) in [
+        ("hasScripts", "scripts directory present"),
+        ("hasReferences", "references available"),
+        ("hasAssets", "assets available"),
+    ] {
+        if object.get(key).and_then(Value::as_bool).unwrap_or(false) {
+            push_unique(&mut capabilities, label.to_string());
+        }
+    }
+
+    if let Some(language) = object.get("language").and_then(Value::as_str) {
+        push_unique(&mut capabilities, format!("language: {language}"));
+    }
+    if let Some(release) = object.get("latestReleaseTag").and_then(Value::as_str) {
+        push_unique(&mut capabilities, format!("latest release: {release}"));
+    }
+
+    capabilities.truncate(MAX_METADATA_INSIGHT_ITEMS);
+    capabilities
+}
+
+fn provenance_summary(object: &serde_json::Map<String, Value>) -> Vec<CatalogMetadataFact> {
+    let mut facts = Vec::new();
+    for (key, label) in [
+        ("adapter", "Adapter"),
+        ("registryName", "Registry name"),
+        ("fullName", "Repository"),
+        ("htmlUrl", "Repository URL"),
+        ("repositoryUrl", "Repository URL"),
+        ("externalId", "External ID"),
+        ("fileName", "File"),
+        ("version", "Version"),
+        ("latestReleaseTag", "Latest release"),
+        ("language", "Language"),
+        ("license", "License"),
+        ("defaultBranch", "Default branch"),
+        ("pushedAt", "Last pushed"),
+        ("contentHash", "Content hash"),
+    ] {
+        let Some(value) = object.get(key) else {
+            continue;
+        };
+        for text in metadata_values(value) {
+            push_unique_fact(&mut facts, label, text);
+        }
+    }
+
+    facts.truncate(MAX_METADATA_INSIGHT_ITEMS);
+    facts
+}
+
+fn safety_summary(
+    object: &serde_json::Map<String, Value>,
+    item_type: &CatalogItemType,
+) -> Vec<String> {
+    let mut safety = vec![
+        "Rendered from cached metadata as plain text.".to_string(),
+        "No MCP tools or skill scripts are executed from this detail view.".to_string(),
+    ];
+
+    match item_type {
+        CatalogItemType::McpServer => push_unique(
+            &mut safety,
+            "MCP initialize, health checks, and version checks remain disabled before STAGE-04."
+                .to_string(),
+        ),
+        CatalogItemType::AgentSkill => push_unique(
+            &mut safety,
+            "Skill scripts, references, and assets are not opened or executed.".to_string(),
+        ),
+    }
+
+    if object
+        .get("hasScripts")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        push_unique(
+            &mut safety,
+            "A scripts directory was detected; execution remains disabled.".to_string(),
+        );
+    }
+
+    safety.truncate(MAX_METADATA_INSIGHT_ITEMS);
+    safety
+}
+
+fn metadata_values(value: &Value) -> Vec<String> {
+    match value {
+        Value::String(text) => vec![safe_metadata_value(text)],
+        Value::Number(number) => vec![number.to_string()],
+        Value::Bool(value) => vec![value.to_string()],
+        Value::Array(items) => items
+            .iter()
+            .flat_map(metadata_values)
+            .take(MAX_METADATA_INSIGHT_ITEMS)
+            .collect(),
+        _ => Vec::new(),
+    }
+    .into_iter()
+    .filter(|text| !text.is_empty())
+    .collect()
+}
+
+fn safe_metadata_value(value: &str) -> String {
+    redaction::redact_for_display(value)
+        .chars()
+        .take(MAX_METADATA_INSIGHT_LENGTH)
+        .collect()
+}
+
+fn safe_metadata_key(key: &str) -> Option<String> {
+    let lowered = key.to_ascii_lowercase();
+    if [
+        "token",
+        "secret",
+        "password",
+        "authorization",
+        "api_key",
+        "apikey",
+        "bearer",
+    ]
+    .iter()
+    .any(|marker| lowered.contains(marker))
+    {
+        return Some("[redacted key]".to_string());
+    }
+
+    let safe_key = safe_metadata_value(key);
+    if safe_key.is_empty() {
+        None
+    } else {
+        Some(safe_key)
+    }
+}
+
+fn push_unique(items: &mut Vec<String>, value: String) {
+    let value = safe_metadata_value(&value);
+    if !value.is_empty() && !items.contains(&value) {
+        items.push(value);
+    }
+}
+
+fn push_unique_fact(items: &mut Vec<CatalogMetadataFact>, label: &str, value: String) {
+    let value = safe_metadata_value(&value);
+    if value.is_empty() {
+        return;
+    }
+    if !items
+        .iter()
+        .any(|item| item.label == label && item.value == value)
+    {
+        items.push(CatalogMetadataFact {
+            label: label.to_string(),
+            value,
+        });
+    }
 }
 
 fn to_state(items: Vec<CatalogItemRecord>) -> CatalogState {
@@ -468,7 +662,7 @@ fn workstream_ids() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage;
+    use crate::{sources, storage};
 
     #[test]
     fn sample_catalog_can_be_seeded_and_listed() {
@@ -536,5 +730,81 @@ mod tests {
 
         assert_eq!(state.item.id, SAMPLE_MCP_ITEM_ID);
         assert_eq!(state.requirement_ids, vec!["REQ-002", "REQ-003"]);
+    }
+
+    #[test]
+    fn catalog_detail_includes_capability_and_safety_summaries() {
+        let path = storage::test_database_path("catalog-detail-insights");
+        let conn = storage::open_database(&path).expect("test database should open");
+        seed_sample_catalog(&conn).expect("sample catalog should seed");
+
+        let mcp = get_catalog_item(&conn, SAMPLE_MCP_ITEM_ID).expect("mcp item should load");
+        assert!(mcp.metadata.keys.contains(&"capability".to_string()));
+        assert!(mcp
+            .metadata
+            .capabilities
+            .contains(&"filesystem".to_string()));
+        assert!(mcp
+            .metadata
+            .safety
+            .iter()
+            .any(|item| item.contains("MCP initialize")));
+
+        let skill = get_catalog_item(&conn, SAMPLE_SKILL_ITEM_ID).expect("skill item should load");
+        assert!(skill.metadata.capabilities.contains(&"browser".to_string()));
+        assert!(skill
+            .metadata
+            .safety
+            .iter()
+            .any(|item| item.contains("Skill scripts")));
+    }
+
+    #[test]
+    fn catalog_detail_summarizes_whitelisted_metadata_without_secret_values() {
+        let path = storage::test_database_path("catalog-detail-redaction");
+        let conn = storage::open_database(&path).expect("test database should open");
+        sources::seed_default_sources(&conn).expect("sources should seed");
+
+        upsert_catalog_item(
+            &conn,
+            CatalogItemDraft {
+                id: "metadata-detail".to_string(),
+                source_id: "local-agent-skills".to_string(),
+                name: "Metadata Detail Skill".to_string(),
+                item_type: CatalogItemType::AgentSkill,
+                summary: "Skill with local metadata.".to_string(),
+                metadata: json!({
+                    "adapter": "localSkillDirectory",
+                    "api_key": "super-secret",
+                    "fileName": "SKILL.md",
+                    "contentHash": "abc123",
+                    "hasScripts": true,
+                    "secretNote": "api_key=secret-value"
+                }),
+            },
+        )
+        .expect("catalog item should save");
+
+        let item = get_catalog_item(&conn, "metadata-detail").expect("item should load");
+        assert!(item
+            .metadata
+            .provenance
+            .iter()
+            .any(|fact| fact.label == "Adapter" && fact.value == "localSkillDirectory"));
+        assert!(item
+            .metadata
+            .capabilities
+            .contains(&"scripts directory present".to_string()));
+        assert!(item
+            .metadata
+            .safety
+            .iter()
+            .any(|value| value.contains("execution remains disabled")));
+
+        let visible_metadata = format!("{:?}", item.metadata);
+        assert!(!visible_metadata.contains("secret-value"));
+        assert!(!visible_metadata.contains("super-secret"));
+        assert!(!visible_metadata.contains("api_key"));
+        assert!(!visible_metadata.contains("secretNote"));
     }
 }

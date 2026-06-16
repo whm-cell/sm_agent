@@ -190,8 +190,16 @@ export type SourceDeleteRequest = {
 
 export type CatalogItemType = 'mcpServer' | 'agentSkill';
 
+export type CatalogMetadataFact = {
+  label: string;
+  value: string;
+};
+
 export type CatalogMetadataSummary = {
   keys: string[];
+  capabilities: string[];
+  provenance: CatalogMetadataFact[];
+  safety: string[];
 };
 
 export type CatalogItemRecord = {

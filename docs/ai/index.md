@@ -1,8 +1,8 @@
 # AI 文档入口索引
 
 更新时间：2026-06-16
-当前阶段：STAGE-03 Discover, Favorites, and Dashboard UI
-当前判断：`REQ-003 / WS-03 / STAGE-02` 已完成；`REQ-004 / WS-04 / STAGE-03` 已启动，Favorites 备注/标签编辑闭环、JSON payload-only 导入导出与 Dashboard 本地缓存摘要已完成，下一切片优先推进详情信息密度。STAGE-03 继续继承 local-first、typed IPC、backend-owned SQLite、frontend no-external-fetch 和不自动执行/写配置边界。
+当前阶段：STAGE-03 Discover, Favorites, and Dashboard UI（已完成）
+当前判断：`REQ-004 / WS-04 / STAGE-03` 已完成，覆盖 Favorites 备注/标签编辑、JSON payload-only 导入导出、Dashboard 本地缓存摘要和 Detail 信息密度。下一阶段进入 `REQ-005 / WS-05 / STAGE-04` planning，优先设计 JobRunner、health/version streaming 与 cancellation；继续继承 local-first、typed IPC、backend-owned SQLite、frontend no-external-fetch 和不自动执行/写配置边界。
 
 ## 入口说明
 
@@ -30,8 +30,8 @@
 - 当前 status：[Stage-03 Discover, Favorites, and Dashboard UI Status](./status/stage-03-discover-favorites-dashboard-ui.md)
 - 当前 handoff：[Stage-03 Discover, Favorites, and Dashboard UI Handoff](./handoffs/active/stage-03-discover-favorites-dashboard-ui.md)
 - 最近完成：[Stage-02 Source Adapters and Indexing Status](./status/stage-02-source-adapters-indexing.md)、[Stage-02 Source Adapters and Indexing Handoff](./handoffs/active/stage-02-source-adapters-indexing.md)
-- 最近 changelog：[2026-06-16 Stage-02 Source Adapters and Indexing](./changelog/2026-06-16-stage-02-source-adapters-indexing.md)
-- 当前需求绑定：`REQ-004` / `WS-04`
+- 最近 changelog：[2026-06-16 Stage-03 Discover, Favorites, and Dashboard UI](./changelog/2026-06-16-stage-03-discover-favorites-dashboard-ui.md)、[2026-06-16 Stage-02 Source Adapters and Indexing](./changelog/2026-06-16-stage-02-source-adapters-indexing.md)
+- 当前需求绑定：`REQ-004` / `WS-04`（下一阶段：`REQ-005` / `WS-05`）
 - 完整 MVP 需求集合：`REQ-001..006` / `WS-01..06`
 - 当前 ADR：[ADR-001 brew-browser-style Local-First Desktop Architecture](./adr/ADR-001-brew-browser-style-local-first-desktop-architecture.md)（已采纳，限 STAGE-00 验证范围）、[ADR-002 Backend-Owned SQLite Storage Boundary](./adr/ADR-002-backend-owned-sqlite-storage-boundary.md)、[ADR-003 Reference-Only Secret Storage Boundary](./adr/ADR-003-reference-only-secret-storage-boundary.md)
 

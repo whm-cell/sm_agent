@@ -611,7 +611,16 @@ function defaultBrowserCatalogItems(): CatalogState['items'] {
       name: 'Filesystem MCP Server',
       itemType: 'mcpServer',
       summary: 'Sample cached MCP server metadata for favorites and dashboard smoke.',
-      metadata: { keys: ['origin', 'capability'] },
+      metadata: {
+        keys: ['capability', 'origin'],
+        capabilities: ['filesystem'],
+        provenance: [{ label: 'Adapter', value: 'sampleCatalog' }],
+        safety: [
+          'Rendered from cached metadata as plain text.',
+          'No MCP tools or skill scripts are executed from this detail view.',
+          'MCP initialize, health checks, and version checks remain disabled before STAGE-04.'
+        ]
+      },
       createdAt: now,
       updatedAt: now
     },
@@ -622,7 +631,16 @@ function defaultBrowserCatalogItems(): CatalogState['items'] {
       name: 'Browser Control Skill',
       itemType: 'agentSkill',
       summary: 'Sample local Agent Skill metadata; does not execute any skill scripts.',
-      metadata: { keys: ['origin', 'capability'] },
+      metadata: {
+        keys: ['capability', 'origin'],
+        capabilities: ['browser'],
+        provenance: [{ label: 'Adapter', value: 'sampleCatalog' }],
+        safety: [
+          'Rendered from cached metadata as plain text.',
+          'No MCP tools or skill scripts are executed from this detail view.',
+          'Skill scripts, references, and assets are not opened or executed.'
+        ]
+      },
       createdAt: now,
       updatedAt: now
     }

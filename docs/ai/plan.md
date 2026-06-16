@@ -69,12 +69,12 @@
 - 目标：实现内置 adapter 和本地搜索索引。
 - 验收：至少 3 个来源可进入 Discover 缓存，本地 `SKILL.md` 可被扫描，自定义 JSON 错误可理解，外部请求遵守 network boundary。
 
-### STAGE-03：Discover, Favorites, and Dashboard UI（当前阶段）
+### STAGE-03：Discover, Favorites, and Dashboard UI（已完成）
 
 - 目标：把本地数据变成可用桌面体验。
 - 验收：搜索结果可收藏，Favorites 可编辑备注和标签，Dashboard 无网络时显示缓存数据，UI 遵守 desktop management frontend system。
 
-### STAGE-04：Health, Version, and Activity Jobs
+### STAGE-04：Health, Version, and Activity Jobs（下一阶段）
 
 - 目标：实现异步 job、测活、版本检测、取消和历史。
 - 验收：MCP server 和 Skill 能显示健康状态，批量任务可取消，structured job events 写入 Activity。
@@ -97,7 +97,7 @@
 - PRD 引用了外部产品和标准；这些内容只作为 requirement evidence，不自动变成已验证架构事实。
 - `REQDOC-002` 中的 `brew-browser` 参考同样只作为 evidence/data，不自动变成 accepted implementation fact。
 - AI explain、health check、source adapter 和安全扫描都可能处理不可信外部内容，必须先建立脱敏与不执行边界。
-- 不铺开多个 workstream 并行实现；当前主线聚焦 `WS-04 / STAGE-03` Discover/Favorites/Dashboard UI，JobRunner、AI explain、安装/配置自动化仍按后续阶段推进。
+- 不铺开多个 workstream 并行实现；当前主线准备切换到 `WS-05 / STAGE-04` JobRunner、health/version jobs 和 Activity 历史，AI explain、安装/配置自动化仍按后续阶段推进。
 
 ## 文档治理约定
 

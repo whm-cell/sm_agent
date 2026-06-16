@@ -1,5 +1,19 @@
 <script lang="ts">
-  import { Bookmark, Database, Info, PlayCircle, Plus, RefreshCw, Save, Search, Trash2, X } from '@lucide/svelte';
+  import {
+    Bookmark,
+    Database,
+    FileText,
+    Info,
+    PlayCircle,
+    Plus,
+    RefreshCw,
+    Save,
+    Search,
+    ShieldCheck,
+    Tags,
+    Trash2,
+    X
+  } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import StatusBadge from '$lib/components/StatusBadge.svelte';
   import {
@@ -86,6 +100,10 @@
 
   function draftTags(itemId: string): string {
     return favoriteDraftForItem(itemId).tagsText;
+  }
+
+  function detailSummaryLabel(itemType: CatalogItemType): string {
+    return itemType === 'agentSkill' ? 'Skill Summary' : 'Capability Summary';
   }
 </script>
 
@@ -452,26 +470,84 @@
               </button>
             </div>
 
-            <p>{detail.summary}</p>
+            <section class="detail-section" aria-label={detailSummaryLabel(detail.itemType)}>
+              <div class="panel-title">
+                <FileText size={16} aria-hidden="true" />
+                <h4>{detailSummaryLabel(detail.itemType)}</h4>
+              </div>
+              <p>{detail.summary || 'No cached summary available.'}</p>
+            </section>
 
-            <dl class="detail-list">
-              <div>
-                <dt>Source</dt>
-                <dd>{detail.sourceLabel}</dd>
+            <section class="detail-section" aria-label="Capabilities">
+              <div class="panel-title">
+                <Tags size={16} aria-hidden="true" />
+                <h4>Capabilities</h4>
               </div>
-              <div>
-                <dt>Item ID</dt>
-                <dd><code>{detail.id}</code></dd>
+              {#if detail.metadata.capabilities.length > 0}
+                <div class="detail-chips">
+                  {#each detail.metadata.capabilities as capability}
+                    <span>{capability}</span>
+                  {/each}
+                </div>
+              {:else}
+                <p>No capability metadata cached.</p>
+              {/if}
+            </section>
+
+            <section class="detail-section" aria-label="Source provenance">
+              <div class="panel-title">
+                <Database size={16} aria-hidden="true" />
+                <h4>Provenance</h4>
               </div>
-              <div>
-                <dt>Metadata</dt>
-                <dd>{detail.metadata.keys.join(', ') || 'No metadata keys'}</dd>
+              <dl class="detail-list">
+                <div>
+                  <dt>Source</dt>
+                  <dd>{detail.sourceLabel}</dd>
+                </div>
+                <div>
+                  <dt>Item ID</dt>
+                  <dd><code>{detail.id}</code></dd>
+                </div>
+                <div>
+                  <dt>Updated</dt>
+                  <dd>{detail.updatedAt}</dd>
+                </div>
+                {#each detail.metadata.provenance as fact}
+                  <div>
+                    <dt>{fact.label}</dt>
+                    <dd>{fact.value}</dd>
+                  </div>
+                {/each}
+              </dl>
+            </section>
+
+            <section class="detail-section" aria-label="Metadata keys">
+              <div class="panel-title">
+                <Info size={16} aria-hidden="true" />
+                <h4>Metadata Keys</h4>
               </div>
-              <div>
-                <dt>Updated</dt>
-                <dd>{detail.updatedAt}</dd>
+              {#if detail.metadata.keys.length > 0}
+                <div class="detail-chips">
+                  {#each detail.metadata.keys as key}
+                    <code>{key}</code>
+                  {/each}
+                </div>
+              {:else}
+                <p>No metadata keys cached.</p>
+              {/if}
+            </section>
+
+            <section class="detail-section" aria-label="Safety boundary">
+              <div class="panel-title">
+                <ShieldCheck size={16} aria-hidden="true" />
+                <h4>Safety Boundary</h4>
               </div>
-            </dl>
+              <ul class="safety-list">
+                {#each detail.metadata.safety as boundary}
+                  <li>{boundary}</li>
+                {/each}
+              </ul>
+            </section>
 
             <div class="favorite-editor" aria-label="Favorite metadata editor">
               <div class="panel-title">
@@ -620,10 +696,15 @@
     padding: 16px;
   }
 
-  .panel-title h3 {
+  .panel-title h3,
+  .panel-title h4 {
     color: var(--color-text);
     font-size: 14px;
     font-weight: 700;
+  }
+
+  .panel-title h4 {
+    font-size: 13px;
   }
 
   .create-grid {
@@ -821,6 +902,19 @@
     background: var(--color-surface);
   }
 
+  .detail-section {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .detail-section p {
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+  }
+
   .detail-heading {
     justify-content: space-between;
     align-items: flex-start;
@@ -852,6 +946,38 @@
     margin: 0;
     overflow-wrap: anywhere;
     color: var(--color-text);
+  }
+
+  .detail-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .detail-chips span {
+    max-width: 100%;
+    padding: 5px 8px;
+    border: 1px solid rgba(9, 105, 218, 0.25);
+    border-radius: 6px;
+    background: rgba(9, 105, 218, 0.06);
+    color: var(--color-text);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .safety-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-left: 18px;
+    color: var(--color-muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .safety-list li {
+    overflow-wrap: anywhere;
   }
 
   .detail-actions {
