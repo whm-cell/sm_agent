@@ -1,7 +1,7 @@
 # 需求追踪矩阵
 
 更新时间：2026-06-16
-当前状态：首批 PRD traceability 已建立；brew-browser 参考证据已映射到现有 `REQ-001..006`；`REQ-001 / WS-01 / STAGE-00`、`REQ-002 / WS-02 / STAGE-01`、`REQ-003 / WS-03 / STAGE-02` 与 `REQ-004 / WS-04 / STAGE-03` 已完成，`REQ-005 / WS-05 / STAGE-04` 已启动。
+当前状态：首批 PRD traceability 已建立；brew-browser 参考证据已映射到现有 `REQ-001..006`；`REQ-001..005 / WS-01..05 / STAGE-00..04` 已完成，`REQ-006 / WS-06 / STAGE-05` 已启动。
 
 ## 目的
 
@@ -23,8 +23,8 @@
 | REQDOC-001 | REQ-002 Data Model, Storage, and Settings | WS-02 Data Model, Storage, and Settings | STAGE-01 | 已完成 | SQLite schema/migration、settings commands、sources CRUD commands、catalog/favorites commands、future-stage reference tables、Activity safe write/read、Settings/Sources/Favorites UI、settings/source/catalog/favorite persistence tests、redaction fixtures、真实 corrupt settings fail-closed fixture 和 ADR-003 keyring/reference-only review 已通过 |
 | REQDOC-001 | REQ-003 Source Adapters and Indexing | WS-03 Source Adapters and Indexing | STAGE-02 | 已完成 | 已通过：local `SKILL.md` sync、本地 custom JSON file parse、Official/GitHub bounded parser fixtures、custom JSON / Official Registry / GitHub Repository backend-mediated network sync + TTL/stale/force-refresh cache、cached `catalog_search/catalog_get`、`sources_sync` localWrite/network side-effect、Discover 基础 sync/search/detail/favorite/filter/sort/refresh bridge、user-facing error display、URL/SSRF deny fixtures、重复 sync 和 GitHub duplicate-upsert 不重复显示 |
 | REQDOC-001 | REQ-004 Discover, Favorites, and Dashboard UI | WS-04 Discover, Favorites, and Dashboard UI | STAGE-03 | 已完成 | 已通过：搜索结果收藏后进入 Favorites、Favorites saved list 与 Discover detail drawer 可编辑 note/tags、SQLite reopen fixture 覆盖备注/标签保留、JSON payload-only 导出与重新导入、Dashboard 无网络显示 backend-owned SQLite 缓存摘要、详情展示 Skill/Capability 摘要、capabilities、provenance、metadata keys 和 safety boundary |
-| REQDOC-001 | REQ-005 Health, Version, and Activity Jobs | WS-05 Health, Version, and Activity Jobs | STAGE-04 | 已启动 | 已通过：JobRunner typed event transcript、fake/local health/version adapter、health/version result persistence、Activity 写入、Health & Versions UI、Dashboard rollup、`activity_get(job_id)` detail、Tauri event stream、item-boundary running cancellation、bounded scheduler max concurrency 5、Favorites latest health/version 状态联动、`jobs_history` read-only item history；待通过：STAGE-04 收口 review |
-| REQDOC-001 | REQ-006 AI Explain, Security, and Roadmap Closure | WS-06 AI Explain, Security, and Roadmap Closure | STAGE-05 | 待开始 | AI 解释结构化、脱敏、风险摘要、MVP 总体验收和路线图收口 |
+| REQDOC-001 | REQ-005 Health, Version, and Activity Jobs | WS-05 Health, Version, and Activity Jobs | STAGE-04 | 已完成 | 已通过：JobRunner typed event transcript、fake/local health/version adapter、health/version result persistence、Activity 写入、Health & Versions UI、Dashboard rollup、`activity_get(job_id)` detail、Tauri event stream、item-boundary running cancellation、bounded scheduler max concurrency 5、Favorites latest health/version 状态联动、`jobs_history` read-only item history、STAGE-04 收口 review |
+| REQDOC-001 | REQ-006 AI Explain, Security, and Roadmap Closure | WS-06 AI Explain, Security, and Roadmap Closure | STAGE-05 | 已启动 | 待通过：AI 解释结构化、脱敏、风险摘要、MVP 总体验收和路线图收口；首切片为 provider-free metadata material 和 prompt-boundary fixtures |
 | REQDOC-002 | REQ-001 Product Scope and Architecture | WS-01 Product Scope and Architecture | STAGE-00 | 参考证据已吸收 | brew-browser-style typed IPC、local-first desktop architecture 和 ADR-001 作为 planning constraints |
 | REQDOC-002 | REQ-002 Data Model, Storage, and Settings | WS-02 Data Model, Storage, and Settings | STAGE-01 | 参考证据已吸收 | settings/offline/cache strategy 进入数据底座验收关注点 |
 | REQDOC-002 | REQ-003 Source Adapters and Indexing | WS-03 Source Adapters and Indexing | STAGE-02 | 参考证据已吸收 | backend-mediated network adapters、offline fallback 和 URL/SSRF boundary |

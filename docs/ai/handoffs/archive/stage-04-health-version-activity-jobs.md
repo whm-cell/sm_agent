@@ -3,7 +3,8 @@
 更新时间：2026-06-16
 阶段：STAGE-04
 任务：local-health-version-job-slice + activity-job-detail-slice + streaming-cancel-slice + bounded-scheduler-slice + favorites-status-linkage-slice + item-history-slice
-状态：进行中
+状态：已完成
+归档：STAGE-04 closure 后归档，当前 active handoff 已切换到 STAGE-05。
 
 ## 需求与工作流标识
 
@@ -30,6 +31,7 @@
 - Frontend `JobRunSummary`、browser preview、Health Last Job 和 Activity job detail 已显示 scheduler 摘要。
 - `favorites_list` 已拼接每个 favorite 的 latest local health/version 结果快照；Favorites saved list 已显示 linked counts、status chips，并支持按 health/version 状态过滤。
 - 已新增 `jobs_history` read-only command；Health & Versions 面板可按 catalog item 展示最近 health/version result history。
+- STAGE-04 closure review 已通过，下一阶段切换到 `REQ-006 / WS-06 / STAGE-05`。
 
 ## 修改文件
 
@@ -89,7 +91,7 @@
 
 ## 当前未完成项
 
-- STAGE-04 收口 review。
+- 无；STAGE-04 已收口。
 
 ## 已知风险与注意事项
 
@@ -99,12 +101,12 @@
 
 ## Next Best Work Review
 
-- Completed：`REQ-005 / WS-05 / STAGE-04` first local health/version job slice、`activity_get(job_id)` detail slice、streaming/cancel slice、bounded scheduler slice、Favorites status linkage slice 和 item history slice，包含 typed commands、structured event transcript、SQLite result persistence、Activity safe log、Dashboard rollup、Health & Versions UI、Activity job detail UI、Tauri event stream、item-boundary cancellation、max-concurrency 5 scheduler summary、Favorites latest health/version snapshot filters，以及 `jobs_history` read-only item history。
+- Completed：`REQ-005 / WS-05 / STAGE-04` first local health/version job slice、`activity_get(job_id)` detail slice、streaming/cancel slice、bounded scheduler slice、Favorites status linkage slice、item history slice 和 closure review，包含 typed commands、structured event transcript、SQLite result persistence、Activity safe log、Dashboard rollup、Health & Versions UI、Activity job detail UI、Tauri event stream、item-boundary cancellation、max-concurrency 5 scheduler summary、Favorites latest health/version snapshot filters，以及 `jobs_history` read-only item history。
 - New evidence：`jobs::tests`、full Rust tests、Svelte check/build、Tauri debug no-bundle build 和 Playwright smoke 已覆盖 bounded scheduler windows、scheduler summary、existing cancellation/detail path、frontend DTO/UI compatibility、Last Job/Activity detail scheduler display 和 1280px/390px responsive overflow。
-- Decision：continue。
-- Next：进入 STAGE-04 收口 review。
+- Decision：pivot。
+- Next：切换到 `REQ-006 / WS-06 / STAGE-05`，先做 AI explain security boundary foundation。
 - Truth surfaces updated：`working-context`、`status`、`handoff`、backend API contract、verification matrix、traceability matrix、requirements index、`docs/ai/index.md`。
 
 ## 下一位 Agent 的第一步动作
 
-继续 `REQ-005 / WS-05 / STAGE-04`：做 STAGE-04 收口 review，保持 cached metadata/no execution 边界。
+从 `REQ-006 / WS-06 / STAGE-05` 开始：优先设计 metadata-only AI explanation material、redaction fixtures 和 prompt-boundary，不调用真实 provider。

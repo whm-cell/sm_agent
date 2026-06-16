@@ -74,12 +74,12 @@
 - 目标：把本地数据变成可用桌面体验。
 - 验收：搜索结果可收藏，Favorites 可编辑备注和标签，Dashboard 无网络时显示缓存数据，UI 遵守 desktop management frontend system。
 
-### STAGE-04：Health, Version, and Activity Jobs（当前阶段）
+### STAGE-04：Health, Version, and Activity Jobs（已完成）
 
 - 目标：实现异步 job、测活、版本检测、取消和历史。
 - 验收：MCP server 和 Skill 能显示健康状态，批量任务可取消，structured job events 写入 Activity。
 
-### STAGE-05：AI Explain, Security, and Roadmap Closure
+### STAGE-05：AI Explain, Security, and Roadmap Closure（当前阶段）
 
 - 目标：实现结构化 AI 解释、风险扫描、隐私设置和 MVP 收口。
 - 验收：解释不泄露本地 token/env，失败可理解，风险摘要可见，network/offline/privacy controls 纳入 MVP 总体验收。
@@ -97,7 +97,7 @@
 - PRD 引用了外部产品和标准；这些内容只作为 requirement evidence，不自动变成已验证架构事实。
 - `REQDOC-002` 中的 `brew-browser` 参考同样只作为 evidence/data，不自动变成 accepted implementation fact。
 - AI explain、health check、source adapter 和安全扫描都可能处理不可信外部内容，必须先建立脱敏与不执行边界。
-- 不铺开多个 workstream 并行实现；当前主线聚焦 `WS-05 / STAGE-04` JobRunner、health/version jobs 和 Activity 历史，AI explain、安装/配置自动化仍按后续阶段推进。
+- 不铺开多个 workstream 并行实现；当前主线聚焦 `WS-06 / STAGE-05` AI explain 安全底座、风险摘要和 MVP 收口，安装/配置自动化仍不纳入 MVP。
 
 ## 文档治理约定
 

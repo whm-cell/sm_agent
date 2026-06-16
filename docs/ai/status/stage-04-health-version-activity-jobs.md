@@ -2,7 +2,7 @@
 
 更新时间：2026-06-16
 阶段：STAGE-04
-状态：进行中（bounded scheduler、Favorites status linkage 与 item history slices 已完成）
+状态：已完成
 
 ## 需求与工作流标识
 
@@ -41,7 +41,7 @@
 
 ## 下一阶段重点
 
-- 继续 `REQ-005 / WS-05 / STAGE-04`，进入 STAGE-04 收口 review。
+- 切换到 `REQ-006 / WS-06 / STAGE-05`，优先建立 AI explain metadata material、redaction 和 prompt-boundary 安全底座。
 
 ## 验收判断
 
@@ -51,6 +51,7 @@
 - 已通过：批量任务按最大并发 5 形成 bounded scheduler windows，并在 summary/detail/UI 中暴露 scheduler 摘要。
 - 已通过：Favorites 可展示并过滤 latest local health/version 状态快照，且状态联动不触发 job rerun、network fetch 或外部执行。
 - 已通过：Health & Versions 可按 catalog item 展示最近 health/version history，history 查询为 read-only 且 bounded。
+- 已通过：阶段边界审查确认 STAGE-04 不执行 MCP initialize、skill scripts、package installs、arbitrary shell、AI provider calls 或客户端配置写入。
 
 ## 已验证命令
 
@@ -75,14 +76,15 @@ Browser smoke：`http://127.0.0.1:5173/` 覆盖 Dashboard、Health & Versions、
 
 ## Next Best Work Review
 
-- Next：继续 `REQ-005 / WS-05 / STAGE-04`。
+- Next：切换到 `REQ-006 / WS-06 / STAGE-05`。
 - Completed slice：JobRunner typed event transcript、fake/local health/version adapter、Activity 写入 fixture、Health & Versions UI、Dashboard rollup 和 `activity_get(job_id)` detail。
 - Completed slice：Tauri `mcp-job-event` event stream、running job row 和 item-boundary cancellation token。
 - Completed slice：bounded batch scheduler，默认 max concurrency 5，progress events 和 scheduler summary。
 - Completed slice：Favorites latest health/version 状态联动，包含 backend snapshot hydration、UI linked counts、status chips 和 filters。
 - Completed slice：read-only item history，包含 `jobs_history`、bounded latest rows 和 Health & Versions history panel。
-- Next slice：STAGE-04 收口 review。
-- Decision：continue
+- Completed slice：STAGE-04 closure review。
+- Next slice：STAGE-05 AI explain security boundary foundation。
+- Decision：pivot
 - Guardrails：不真实执行 MCP initialize、skill scripts、package installs、arbitrary shell、AI provider calls 或客户端配置写入。
 
 ## 关联文档
@@ -90,4 +92,4 @@ Browser smoke：`http://127.0.0.1:5173/` 覆盖 Dashboard、Health & Versions、
 - [REQ-005 Health, Version, and Activity Jobs](../../requirements/normalized/REQ-005-health-version-activity-jobs.md)
 - [WS-05 Health, Version, and Activity Jobs](../../requirements/workstreams/WS-05-health-version-activity-jobs.md)
 - [MCP Browser Backend API Contract](../standards/mcp-browser-backend-api-contract.md)
-- [Stage-04 Handoff](../handoffs/active/stage-04-health-version-activity-jobs.md)
+- [Stage-04 Handoff](../handoffs/archive/stage-04-health-version-activity-jobs.md)

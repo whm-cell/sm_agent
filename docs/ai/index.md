@@ -1,8 +1,8 @@
 # AI 文档入口索引
 
 更新时间：2026-06-16
-当前阶段：STAGE-04 Health, Version, and Activity Jobs
-当前判断：`REQ-004 / WS-04 / STAGE-03` 已完成；`REQ-005 / WS-05 / STAGE-04` 已启动，已完成 JobRunner typed event transcript、fake/local health/version adapter、Activity 写入、Health & Versions UI、Dashboard rollup、`activity_get(job_id)` detail、Tauri `mcp-job-event` stream、item-boundary running cancellation、bounded batch scheduler、Favorites latest health/version 状态联动和 read-only item history。下一步做 STAGE-04 收口 review。
+当前阶段：STAGE-05 AI Explain, Security, and Roadmap Closure
+当前判断：`REQ-005 / WS-05 / STAGE-04` 已完成；`REQ-006 / WS-06 / STAGE-05` 已启动。下一步优先实现 metadata-only AI explanation material、redaction fixtures 和 prompt-boundary tests，不调用真实 AI provider。
 
 ## 入口说明
 
@@ -14,7 +14,7 @@
 
 1. [项目规则 AGENTS.md](../../AGENTS.md)
 2. [当前工作上下文](./working-context.md)
-3. [Stage-04 Health, Version, and Activity Jobs Status](./status/stage-04-health-version-activity-jobs.md)
+3. [Stage-05 AI Explain, Security, and Roadmap Closure Status](./status/stage-05-ai-explain-security-roadmap.md)
 
 ## 按需入口
 
@@ -27,11 +27,11 @@
 
 ## 当前锚点
 
-- 当前 status：[Stage-04 Health, Version, and Activity Jobs Status](./status/stage-04-health-version-activity-jobs.md)
-- 当前 handoff：[Stage-04 Health, Version, and Activity Jobs Handoff](./handoffs/active/stage-04-health-version-activity-jobs.md)
-- 最近完成：[Stage-03 Discover, Favorites, and Dashboard UI Status](./status/stage-03-discover-favorites-dashboard-ui.md)、[Stage-03 Discover, Favorites, and Dashboard UI Handoff](./handoffs/active/stage-03-discover-favorites-dashboard-ui.md)
-- 最近 changelog：[2026-06-16 Stage-03 Discover, Favorites, and Dashboard UI](./changelog/2026-06-16-stage-03-discover-favorites-dashboard-ui.md)、[2026-06-16 Stage-02 Source Adapters and Indexing](./changelog/2026-06-16-stage-02-source-adapters-indexing.md)
-- 当前需求绑定：`REQ-005` / `WS-05`
+- 当前 status：[Stage-05 AI Explain, Security, and Roadmap Closure Status](./status/stage-05-ai-explain-security-roadmap.md)
+- 当前 handoff：[Stage-05 AI Explain, Security, and Roadmap Closure Handoff](./handoffs/active/stage-05-ai-explain-security-roadmap.md)
+- 最近完成：[Stage-04 Health, Version, and Activity Jobs Status](./status/stage-04-health-version-activity-jobs.md)、[Stage-04 Health, Version, and Activity Jobs Handoff](./handoffs/archive/stage-04-health-version-activity-jobs.md)
+- 最近 changelog：[2026-06-16 Stage-04 Health, Version, and Activity Jobs](./changelog/2026-06-16-stage-04-health-version-activity-jobs.md)、[2026-06-16 Stage-03 Discover, Favorites, and Dashboard UI](./changelog/2026-06-16-stage-03-discover-favorites-dashboard-ui.md)
+- 当前需求绑定：`REQ-006` / `WS-06`
 - 完整 MVP 需求集合：`REQ-001..006` / `WS-01..06`
 - 当前 ADR：[ADR-001 brew-browser-style Local-First Desktop Architecture](./adr/ADR-001-brew-browser-style-local-first-desktop-architecture.md)（已采纳，限 STAGE-00 验证范围）、[ADR-002 Backend-Owned SQLite Storage Boundary](./adr/ADR-002-backend-owned-sqlite-storage-boundary.md)、[ADR-003 Reference-Only Secret Storage Boundary](./adr/ADR-003-reference-only-secret-storage-boundary.md)
 
