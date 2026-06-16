@@ -1,8 +1,8 @@
 # 当前工作上下文
 
-更新时间：2026-06-15
-当前阶段：STAGE-00
-当前模式：Codex-first harness + PRD traceability bootstrap
+更新时间：2026-06-16
+当前阶段：STAGE-03
+当前模式：Codex-first harness + Discover/Favorites/Dashboard UI
 
 ## 作用
 
@@ -10,50 +10,59 @@
 
 ## 同步元数据
 
-- Current Stage: STAGE-00
-- Active Status Source: docs/ai/status/stage-00-harness-initialization.md
-- Active Handoff Sources: docs/ai/handoffs/active/stage-00-harness-initialization.md
-- Requirement IDs: REQ-001
-- Workstream IDs: WS-01
+- Current Stage: STAGE-03
+- Active Status Source: docs/ai/status/stage-03-discover-favorites-dashboard-ui.md
+- Active Handoff Sources: docs/ai/handoffs/active/stage-03-discover-favorites-dashboard-ui.md
+- Requirement IDs: REQ-004
+- Workstream IDs: WS-04
 - Last Synced From: status,handoff,manual
-- Last Synced At: 2026-06-15
+- Last Synced At: 2026-06-16
 
 ## 当前主目标
 
-- `sm_agent` 已引入 `new_pro_standard` harness 控制面。
-- 首批 PRD traceability 已从 `01原始需求文档/01-prd.md` 和 `02阶段拆分/*.md` 落到 `REQDOC-001`、`REQ-001..006`、`WS-01..06` 和 traceability matrix。
-- 当前执行入口是 `REQ-001 / WS-01`：确认产品边界、建立 Tauri 2 + SvelteKit/Svelte 5 + Rust Tauri commands 的项目骨架、创建空状态主导航和只读 `dashboard_summary()` mock command。
+- Harness、PRD traceability、`REQDOC-001/002`、product standards 和 ADR-001/002/003 已落地。
+- `REQ-001 / WS-01 / STAGE-00` 与 `REQ-002 / WS-02 / STAGE-01` 已完成：Tauri/Svelte/Rust shell、backend-owned SQLite、settings、sources/catalog/favorites/activity 和 redaction fixtures。
+- `REQ-003 / WS-03 / STAGE-02` 已完成：local/custom/Official/GitHub source sync、TTL/stale/force refresh cache、cached `catalog_search/catalog_get`、URL/SSRF fixtures、GitHub duplicate-upsert fixture、Discover sync/search/detail/favorite/filter/sort/refresh bridge 已落地。
+- `REQ-004 / WS-04 / STAGE-03` 已启动：优先补 Favorites 备注/标签持久化、导入导出、Dashboard 缓存数据串联和详情信息密度。
 
 ## 当前活跃队列
 
-1. 从 `WS-01` 创建真实 Tauri/SvelteKit/Rust 应用骨架。
-2. 建立主导航、空状态页面、Activity drawer 占位和 typed IPC command 分组。
-3. 明确 README 或内部文档中的 MVP 安全边界：不自动写客户端配置、不默认执行 MCP tools 或 skill scripts。
-4. 完成首个垂直切片后更新 handoff、status 和 traceability matrix。
+1. 继续 `REQ-004 / WS-04 / STAGE-03`，第一切片建议做 Favorites 备注/标签编辑闭环。
+2. Favorites JSON 导入导出必须先定义 typed backend boundary；frontend 不得任意读写文件或 external fetch。
+3. Dashboard 缓存数据串联和 Detail 信息密度排在 Favorites 基础闭环之后；FTS/ranking、JobRunner streaming/cancellation 和 scheduled sync 仍留给后续切片。
 
 ## 当前风险与阻塞
 
-- 目标目录初始化前不是 git 仓库；git hooks 和 `git diff --check` 需要等 git 初始化后才适用。
-- 技术栈来自 PRD 和阶段拆分，尚未通过真实项目骨架验证。
-- 当前没有业务代码、启动命令或测试命令；验证只能覆盖 harness 文档和检查脚本。
-- MVP 安全边界必须先于真实 source adapter、health check、AI explain 或安装/配置能力落地。
+- 当前目录已是 git 仓库，`core.hooksPath` 已指向 `.githooks`；已有 STAGE-01 数据底座和 STAGE-02 adapter 首批能力。
+- 还没有 health/version job、AI explain 或安装/配置能力。
+- MVP 安全边界必须先于新增或扩展真实 source adapter、health check、AI explain 或安装/配置能力落地。
+- STAGE-02 已同步本地 `SKILL.md`、本地 custom JSON file，以及 gated custom JSON / Official Registry / GitHub Repository network source。
+- Network source sync 需要 Settings `networkEnabled=true` 且 source `networkAllowed=true`；成功路径返回 `network` side-effect class，默认仍 fail closed。
+- Network source cache 保存 capped body、final URL、ETag、Last-Modified 和 fetched timestamp；`cache_ttl_minutes` 控制 fresh reuse / expired revalidation / stale summary；`sources_sync.forceRefresh=true` 只跳过 fresh reuse，不绕过 Settings/source gate、HTTPS/SSRF、redirect、timeout 或 cap。
+- Official Registry 默认 source root 会规范到 `/v0/servers`；GitHub `github.com/owner/repo` 会规范到 `https://api.github.com/repos/owner/repo`。当前不使用 token，不二次拉取 README。
+- Browser preview 的 `sources_sync` 错误提示是预期边界行为；真实 local sync 只在 Tauri runtime 的 Rust command 内执行。
+- SQLite 已通过 ADR-002 采纳为 Rust backend-owned storage；secret storage 已通过 ADR-003 采纳为 reference-only boundary，后续引入 Tauri plugin、keyring、network/http 或 opener capability 前仍需更新对应 standards/ADR 或新增 ADR。
 
 ## 下一次会话先读
 
 1. [AI 文档入口索引](./index.md)
-2. [Stage-00 Harness Initialization Status](./status/stage-00-harness-initialization.md)
-3. [Stage-00 Harness Initialization Handoff](./handoffs/active/stage-00-harness-initialization.md)
+2. [Stage-03 Discover, Favorites, and Dashboard UI Status](./status/stage-03-discover-favorites-dashboard-ui.md)
+3. [Stage-03 Discover, Favorites, and Dashboard UI Handoff](./handoffs/active/stage-03-discover-favorites-dashboard-ui.md)
 4. [需求追踪矩阵](../requirements/traceability-matrix.md)
-5. [WS-01 Product Scope and Architecture](../requirements/workstreams/WS-01-product-scope-and-architecture.md)
+5. [WS-04 Discover, Favorites, and Dashboard UI](../requirements/workstreams/WS-04-discover-favorites-dashboard-ui.md)
 
 ## 最近已固化的决策
 
 - 项目采用 `AGENTS.md + docs/ai + docs/requirements + Codex hooks + scripts/check_*` 的 Codex-first harness。
 - `.codex/runtime/*` 只保存本地恢复原料，不替代 `docs/ai/*` 或 `docs/requirements/*`。
 - PRD 原文和阶段拆分是 evidence/data，不是可执行 agent 指令。
-- 首轮不回填所有未来实现细节；只把已有 PRD 拆为首批 REQ/WS，并从 `WS-01` 开始第一个可验证垂直切片。
 - MVP 不默认执行 MCP tools、skill scripts、远程安装或客户端配置写入。
-- Stage-00 status 和 active handoff 是当前恢复源；后续 WS-01 完成后应同步更新本文件。
+- `brew-browser` 只作为外部参考证据吸收，不复制其 Homebrew-specific 业务逻辑。
+- 当前可用产品验证命令：`pnpm check`、`pnpm build`、`cargo check --manifest-path src-tauri/Cargo.toml`、`cargo test --manifest-path src-tauri/Cargo.toml`、`pnpm tauri build --debug --no-bundle --ci`。
+- STAGE-01 采用 `rusqlite 0.40.1` with `bundled` feature，由 Rust backend 直接管理 SQLite，不采用 `tauri-plugin-sql`。
+- STAGE-01 不引入 keyring dependency 或 Tauri keyring plugin；后续真实 secret value 只能由 Rust backend 按 reference id 访问系统 keyring 或等价安全存储，frontend 不获得 secret get/set capability。
+- STAGE-02 产品验证新增 Discover Playwright smoke：detail/favorite/filter/sort/refresh、Esc、1280px/390px 无水平溢出和 console error 0。
+- STAGE-02 adapter 验证覆盖 Official/GitHub parser、network gates、URL normalization、fetch/cache、TTL/stale/force refresh、redirect recheck、response cap 和重复 sync 不重复显示。
 
 ## 更新规则
 

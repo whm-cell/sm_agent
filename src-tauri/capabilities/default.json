@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Default local-first app capability. No shell, fs, http, dialog, sql, updater, or opener permissions are enabled in STAGE-00.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

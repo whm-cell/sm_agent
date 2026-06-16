@@ -27,6 +27,7 @@
 - Health check commands
 - Version check commands
 - Dashboard/Favorites status rollups
+- Per-job structured streaming event contract
 
 ## 阶段拆分建议
 
@@ -39,14 +40,18 @@
 - 批量测活可取消。
 - 测活和版本结果写入历史。
 - Dashboard 和 Favorites 可按健康/版本状态联动。
+- long-running jobs 暴露 job id、structured events、partial/cancelled 状态和 safe error。
 
 ## 风险与依赖
 
 - 依赖 WS-02 的模型、WS-03 的 catalog、WS-04 的 UI 展示。
 - 不默认调用具体 MCP tool，不运行 skill script，不上传凭据。
+- JobRunner event metadata 必须遵守 logging/redaction boundary。
 
 ## 关联文档
 
 - 需求追踪矩阵：[traceability-matrix.md](../traceability-matrix.md)
+- 参考证据：[REQDOC-002 brew-browser Reference Evidence](../source/REQDOC-002-brew-browser-reference.md)
+- 相关标准：[MCP Browser Backend API Contract](../../ai/standards/mcp-browser-backend-api-contract.md)
 - 当前阶段 `status`：待后续阶段建立
 - 相关 `handoff`：待后续阶段建立

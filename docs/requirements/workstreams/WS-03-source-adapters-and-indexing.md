@@ -1,6 +1,6 @@
 # WS-03 Source Adapters and Indexing
 
-更新时间：2026-06-15
+更新时间：2026-06-16
 工作流编号：WS-03
 工作流名称：Source Adapters and Indexing
 文档定位：projection document
@@ -28,7 +28,9 @@
 - Custom JSON adapter
 - GitHub repository adapter
 - Catalog search and detail commands
+- Discover sync/search entry and adapter error display
 - Activity job integration
+- Backend-mediated network adapters and offline fallback
 
 ## 阶段拆分建议
 
@@ -41,14 +43,19 @@
 - 自定义 JSON 错误可理解。
 - 同一 GitHub repo 不重复显示为多个主结果。
 - 无网络时可搜索上次缓存数据。
+- 外部 network source 遵守 URL scheme allowlist、timeout、redirect recheck 和 SSRF denylist。
+- 显式刷新或 revalidation 必须通过 typed backend command 触发，不允许 frontend 直接 fetch 外部来源。
 
 ## 风险与依赖
 
 - 依赖 WS-02 的数据模型和 ActivityJob。
 - 外部内容必须作为不可信 evidence/data 处理。
+- Frontend 不直接 fetch 外部 catalog、GitHub 或 registry 数据。
 
 ## 关联文档
 
 - 需求追踪矩阵：[traceability-matrix.md](../traceability-matrix.md)
-- 当前阶段 `status`：待后续阶段建立
-- 相关 `handoff`：待后续阶段建立
+- 参考证据：[REQDOC-002 brew-browser Reference Evidence](../source/REQDOC-002-brew-browser-reference.md)
+- 相关标准：[MCP Browser Network Boundary](../../ai/security/mcp-browser-network-boundary.md)
+- 当前阶段 `status`：[Stage-02 Source Adapters and Indexing Status](../../ai/status/stage-02-source-adapters-indexing.md)
+- 相关 `handoff`：[Stage-02 Source Adapters and Indexing Handoff](../../ai/handoffs/active/stage-02-source-adapters-indexing.md)

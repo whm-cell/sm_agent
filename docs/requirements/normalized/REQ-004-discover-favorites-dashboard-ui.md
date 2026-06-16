@@ -1,10 +1,10 @@
 # REQ-004 Discover, Favorites, and Dashboard UI
 
-更新时间：2026-06-15
+更新时间：2026-06-16
 需求编号：REQ-004
 来源文档：REQDOC-001
 需求标题：Dashboard、Discover、详情抽屉和收藏 UI
-状态：待开始
+状态：已启动
 
 ## 背景
 
@@ -53,6 +53,7 @@ PRD 要求把本地数据变成用户每天会使用的桌面体验：看 Dashbo
 
 - UI 需要保持工具型、密度适中，不应变成营销页。
 - 安装/配置入口在 MVP 中只能占位或手动提示，不应触发自动写配置。
+- STAGE-02 已提供 Discover 结果详情、保存/移除 favorite、前端视图筛选、排序和 Refresh 入口的前置桥接；STAGE-03 已启动，备注、标签编辑、导入导出、Dashboard 串联和完整详情是当前阶段重点。
 
 ## 关联工作流
 

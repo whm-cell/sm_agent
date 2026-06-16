@@ -1,0 +1,414 @@
+import {
+  hasTauriIpc,
+  catalogGet,
+  catalogSearch,
+  sourcesCreate,
+  sourcesDelete,
+  sourcesList,
+  sourcesSeedDefaults,
+  sourcesSync,
+  sourcesUpdate
+} from '$lib/api/commands';
+import { loadActivity } from '$lib/stores/activity.svelte';
+import { favoriteForItem } from '$lib/stores/favorites.svelte';
+import type {
+  AppError,
+  CatalogGetState,
+  CatalogItemRecord,
+  CatalogItemType,
+  CatalogSearchRequest,
+  CatalogState,
+  SourceCreateRequest,
+  SourceKind,
+  SourceRecord,
+  SourceSyncState,
+  SourcesState
+} from '$lib/types/ipc';
+
+type SourceEditDraft = {
+  label: string;
+  enabled: boolean;
+  networkAllowed: boolean;
+};
+
+type SourceCreateDraft = SourceCreateRequest;
+
+type CatalogSearchDraft = {
+  query: string;
+  itemType: '' | CatalogItemType;
+  sourceId: string;
+  sourceKind: '' | SourceKind;
+  favoriteFilter: '' | 'favorited' | 'notFavorited';
+  metadataKey: string;
+  sortBy: CatalogSortKey;
+};
+
+export type CatalogSortKey = 'name' | 'source' | 'type' | 'updatedAt';
+
+type SourcesStoreState = {
+  state?: SourcesState;
+  catalog?: CatalogState;
+  detail?: CatalogGetState;
+  syncState?: SourceSyncState;
+  edits: Record<string, SourceEditDraft>;
+  createDraft: SourceCreateDraft;
+  searchDraft: CatalogSearchDraft;
+  loading: boolean;
+  searching: boolean;
+  detailLoading: boolean;
+  saving: boolean;
+  syncingSourceId?: string;
+  error?: AppError;
+  source: 'tauri' | 'browserPreview';
+};
+
+export const sourcesStore = $state<SourcesStoreState>({
+  edits: {},
+  createDraft: defaultCreateDraft(),
+  searchDraft: defaultSearchDraft(),
+  loading: false,
+  searching: false,
+  detailLoading: false,
+  saving: false,
+  source: 'browserPreview'
+});
+
+export async function loadSources(): Promise<void> {
+  sourcesStore.loading = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await sourcesList();
+    applyState(response.data, commandSource());
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.loading = false;
+  }
+}
+
+export async function seedDefaultSources(): Promise<void> {
+  sourcesStore.saving = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await sourcesSeedDefaults();
+    applyState(response.data, commandSource());
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.saving = false;
+  }
+}
+
+type SourceSyncOptions = {
+  forceRefresh?: boolean;
+};
+
+export async function syncSource(
+  source: SourceRecord,
+  options: SourceSyncOptions = {}
+): Promise<void> {
+  sourcesStore.syncingSourceId = source.id;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await sourcesSync({
+      sourceId: source.id,
+      forceRefresh: options.forceRefresh
+    });
+    sourcesStore.syncState = response.data;
+    sourcesStore.catalog = response.data.catalog;
+    reconcileDetailWithCatalog();
+    sourcesStore.source = commandSource();
+    await loadActivity();
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.syncingSourceId = undefined;
+  }
+}
+
+export async function searchCatalog(): Promise<void> {
+  sourcesStore.searching = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const request: CatalogSearchRequest = {
+      query: sourcesStore.searchDraft.query.trim() || undefined,
+      itemType: sourcesStore.searchDraft.itemType || undefined,
+      sourceId: sourcesStore.searchDraft.sourceId || undefined,
+      limit: 50
+    };
+    const response = await catalogSearch(request);
+    sourcesStore.catalog = response.data;
+    reconcileDetailWithCatalog();
+    sourcesStore.source = commandSource();
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.searching = false;
+  }
+}
+
+export async function loadCatalogDetail(itemId: string): Promise<void> {
+  sourcesStore.detailLoading = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await catalogGet({ itemId });
+    sourcesStore.detail = response.data;
+    sourcesStore.source = commandSource();
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.detailLoading = false;
+  }
+}
+
+export function closeCatalogDetail(): void {
+  sourcesStore.detail = undefined;
+}
+
+export async function createSource(): Promise<void> {
+  sourcesStore.saving = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await sourcesCreate({
+      ...sourcesStore.createDraft,
+      label: sourcesStore.createDraft.label.trim(),
+      location: sourcesStore.createDraft.location?.trim()
+    });
+    sourcesStore.createDraft = defaultCreateDraft();
+    applyState(response.data, commandSource());
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.saving = false;
+  }
+}
+
+export async function saveSource(source: SourceRecord): Promise<void> {
+  const draft = sourcesStore.edits[source.id];
+  if (!draft) {
+    return;
+  }
+
+  sourcesStore.saving = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await sourcesUpdate({
+      id: source.id,
+      label: draft.label.trim(),
+      enabled: draft.enabled,
+      networkAllowed: draft.networkAllowed
+    });
+    applyState(response.data, commandSource());
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.saving = false;
+  }
+}
+
+export async function removeSource(source: SourceRecord): Promise<void> {
+  sourcesStore.saving = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await sourcesDelete({ id: source.id });
+    applyState(response.data, commandSource());
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.saving = false;
+  }
+}
+
+export function setSourceDraft(
+  sourceId: string,
+  patch: Partial<SourceEditDraft>
+): void {
+  const current = sourcesStore.edits[sourceId];
+  if (!current) {
+    return;
+  }
+
+  sourcesStore.edits[sourceId] = {
+    ...current,
+    ...patch
+  };
+}
+
+export function updateCreateKind(kind: SourceKind): void {
+  sourcesStore.createDraft.kind = kind;
+  if (kind === 'localSkillDirectory') {
+    sourcesStore.createDraft.networkAllowed = false;
+  }
+}
+
+export function setSearchDraft(patch: Partial<CatalogSearchDraft>): void {
+  sourcesStore.searchDraft = {
+    ...sourcesStore.searchDraft,
+    ...patch
+  };
+}
+
+export function catalogViewItems(): CatalogItemRecord[] {
+  const items = sourcesStore.catalog?.items ?? [];
+  const sourceKindById = sourceKindIndex();
+  const metadataKey = sourcesStore.searchDraft.metadataKey.trim().toLowerCase();
+
+  return [...items]
+    .filter((item) => {
+      if (sourcesStore.searchDraft.sourceKind) {
+        const sourceKind = sourceKindById.get(item.sourceId);
+        if (sourceKind !== sourcesStore.searchDraft.sourceKind) {
+          return false;
+        }
+      }
+
+      if (sourcesStore.searchDraft.favoriteFilter === 'favorited' && !favoriteForItem(item.id)) {
+        return false;
+      }
+
+      if (sourcesStore.searchDraft.favoriteFilter === 'notFavorited' && favoriteForItem(item.id)) {
+        return false;
+      }
+
+      if (metadataKey.length > 0) {
+        return item.metadata.keys.some((key) => key.toLowerCase().includes(metadataKey));
+      }
+
+      return true;
+    })
+    .sort(compareCatalogItems);
+}
+
+export function sourceKindLabel(kind: SourceKind): string {
+  switch (kind) {
+    case 'officialRegistry':
+      return 'Official registry';
+    case 'gitHubRepository':
+      return 'GitHub repository';
+    case 'localSkillDirectory':
+      return 'Local skill directory';
+    case 'customJsonCatalog':
+      return 'Custom JSON catalog';
+  }
+}
+
+export function catalogItemTypeLabel(itemType: '' | CatalogItemType): string {
+  switch (itemType) {
+    case '':
+      return 'All types';
+    case 'mcpServer':
+      return 'MCP server';
+    case 'agentSkill':
+      return 'Agent skill';
+  }
+}
+
+export function sourceAllowsNetwork(kind: SourceKind): boolean {
+  return kind !== 'localSkillDirectory';
+}
+
+function reconcileDetailWithCatalog(): void {
+  if (!sourcesStore.detail || !sourcesStore.catalog) {
+    return;
+  }
+
+  if (!sourcesStore.catalog.items.some((item) => item.id === sourcesStore.detail?.item.id)) {
+    sourcesStore.detail = undefined;
+  }
+}
+
+function applyState(state: SourcesState, source: 'tauri' | 'browserPreview'): void {
+  sourcesStore.state = state;
+  sourcesStore.source = source;
+  sourcesStore.edits = Object.fromEntries(
+    state.sources.map((sourceRecord) => [
+      sourceRecord.id,
+      {
+        label: sourceRecord.label,
+        enabled: sourceRecord.enabled,
+        networkAllowed: sourceRecord.networkAllowed
+      }
+    ])
+  );
+}
+
+function commandSource(): 'tauri' | 'browserPreview' {
+  return hasTauriIpc() ? 'tauri' : 'browserPreview';
+}
+
+function defaultCreateDraft(): SourceCreateDraft {
+  return {
+    label: '',
+    kind: 'customJsonCatalog',
+    enabled: false,
+    networkAllowed: false,
+    location: 'https://'
+  };
+}
+
+function defaultSearchDraft(): CatalogSearchDraft {
+  return {
+    query: '',
+    itemType: '',
+    sourceId: '',
+    sourceKind: '',
+    favoriteFilter: '',
+    metadataKey: '',
+    sortBy: 'name'
+  };
+}
+
+function sourceKindIndex(): Map<string, SourceKind> {
+  return new Map((sourcesStore.state?.sources ?? []).map((source) => [source.id, source.kind]));
+}
+
+function compareCatalogItems(left: CatalogItemRecord, right: CatalogItemRecord): number {
+  const stableFallback = left.id.localeCompare(right.id);
+
+  switch (sourcesStore.searchDraft.sortBy) {
+    case 'source':
+      return (
+        left.sourceLabel.localeCompare(right.sourceLabel, undefined, { sensitivity: 'base' }) ||
+        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        stableFallback
+      );
+    case 'type':
+      return (
+        left.itemType.localeCompare(right.itemType) ||
+        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        stableFallback
+      );
+    case 'updatedAt':
+      return (
+        right.updatedAt.localeCompare(left.updatedAt) ||
+        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        stableFallback
+      );
+    case 'name':
+      return (
+        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        stableFallback
+      );
+  }
+}
+
+function normalizeAppError(error: unknown): AppError {
+  if (typeof error === 'object' && error !== null && 'code' in error && 'message' in error) {
+    return error as AppError;
+  }
+
+  return {
+    code: 'SOURCES_COMMAND_FAILED',
+    message: 'The sources command failed before returning a typed error.',
+    retryable: true,
+    remediation: 'Retry after the app finishes starting.'
+  };
+}

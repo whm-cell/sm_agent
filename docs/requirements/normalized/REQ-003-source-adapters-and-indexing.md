@@ -1,10 +1,10 @@
 # REQ-003 Source Adapters and Indexing
 
-更新时间：2026-06-15
+更新时间：2026-06-16
 需求编号：REQ-003
 来源文档：REQDOC-001
 需求标题：来源适配器和本地搜索索引
-状态：待开始
+状态：已完成
 
 ## 背景
 
@@ -28,6 +28,7 @@ PRD 要求实现“聚合所有可接入 MCP/Skills 来源”的第一版能力�
 - Custom JSON catalog 读取和 schema 校验。
 - GitHub repo adapter，用于手动添加的具体 repo。
 - `sources_sync(source_id, on_event)`、`catalog_refresh_index(on_event)`、`catalog_search(...)`、`catalog_get(item_id)`。
+- Discover 基础 sync/search entry 和 user-facing adapter/indexing error display。
 
 ### 不包含
 
@@ -53,6 +54,9 @@ PRD 要求实现“聚合所有可接入 MCP/Skills 来源”的第一版能力�
 
 - 外部 README、manifest 和 `SKILL.md` 必须按不可信内容处理。
 - 官方 registry、GitHub API 和第三方来源的网络错误需要可解释。
+- 当前已实现 local skill scan、local custom JSON file parse、Official/GitHub bounded parser fixtures、custom JSON / Official Registry / GitHub Repository backend-mediated network sync、cached search/get、Discover 基础 sync/search/detail/favorite/filter/sort/refresh bridge、重复 sync/GitHub duplicate-upsert 不重复显示和 URL/SSRF fixtures。
+- Network source cache 已接入 `cache_ttl_minutes`：TTL 内复用 fresh cache，TTL 过期后 conditional revalidation，`sources_sync.forceRefresh=true` 可触发 backend revalidation，fetch/parse 失败时 stale fallback summary 包含 cache age。
+- 当前 GitHub adapter 仅覆盖 repository metadata endpoint；不使用 token、不读取 private repo、不二次拉取 README/release/tag 列表。
 
 ## 关联工作流
 

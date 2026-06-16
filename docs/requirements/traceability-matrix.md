@@ -1,7 +1,7 @@
 # 需求追踪矩阵
 
-更新时间：2026-06-15
-当前状态：首批 PRD traceability 已建立；当前执行入口为 `REQ-001 / WS-01 / STAGE-00`。
+更新时间：2026-06-16
+当前状态：首批 PRD traceability 已建立；brew-browser 参考证据已映射到现有 `REQ-001..006`；`REQ-001 / WS-01 / STAGE-00`、`REQ-002 / WS-02 / STAGE-01` 与 `REQ-003 / WS-03 / STAGE-02` 已完成，`REQ-004 / WS-04 / STAGE-03` 已启动。
 
 ## 目的
 
@@ -19,9 +19,15 @@
 
 | 原始文档 | 标准化需求 | 工作流 | 开发阶段 | 当前状态 | 验收/测试 |
 | --- | --- | --- | --- | --- | --- |
-| REQDOC-001 | REQ-001 Product Scope and Architecture | WS-01 Product Scope and Architecture | STAGE-00 | 进行中 | 应用骨架启动、主导航空状态、只读 `dashboard_summary()` mock command、安全边界文档 |
-| REQDOC-001 | REQ-002 Data Model, Storage, and Settings | WS-02 Data Model, Storage, and Settings | STAGE-01 | 待开始 | SQLite schema、migration、settings、脱敏规则和持久化 smoke |
-| REQDOC-001 | REQ-003 Source Adapters and Indexing | WS-03 Source Adapters and Indexing | STAGE-02 | 待开始 | 至少 3 类来源同步到 catalog，本地 `SKILL.md` 可索引，无网络可搜缓存 |
-| REQDOC-001 | REQ-004 Discover, Favorites, and Dashboard UI | WS-04 Discover, Favorites, and Dashboard UI | STAGE-03 | 待开始 | 搜索、详情、收藏、导入导出和 Dashboard 缓存数据可用 |
+| REQDOC-001 | REQ-001 Product Scope and Architecture | WS-01 Product Scope and Architecture | STAGE-00 | 已完成 | `pnpm check`、`pnpm build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`pnpm tauri build --debug --no-bundle --ci`、browser smoke |
+| REQDOC-001 | REQ-002 Data Model, Storage, and Settings | WS-02 Data Model, Storage, and Settings | STAGE-01 | 已完成 | SQLite schema/migration、settings commands、sources CRUD commands、catalog/favorites commands、future-stage reference tables、Activity safe write/read、Settings/Sources/Favorites UI、settings/source/catalog/favorite persistence tests、redaction fixtures、真实 corrupt settings fail-closed fixture 和 ADR-003 keyring/reference-only review 已通过 |
+| REQDOC-001 | REQ-003 Source Adapters and Indexing | WS-03 Source Adapters and Indexing | STAGE-02 | 已完成 | 已通过：local `SKILL.md` sync、本地 custom JSON file parse、Official/GitHub bounded parser fixtures、custom JSON / Official Registry / GitHub Repository backend-mediated network sync + TTL/stale/force-refresh cache、cached `catalog_search/catalog_get`、`sources_sync` localWrite/network side-effect、Discover 基础 sync/search/detail/favorite/filter/sort/refresh bridge、user-facing error display、URL/SSRF deny fixtures、重复 sync 和 GitHub duplicate-upsert 不重复显示 |
+| REQDOC-001 | REQ-004 Discover, Favorites, and Dashboard UI | WS-04 Discover, Favorites, and Dashboard UI | STAGE-03 | 已启动 | 待通过：搜索结果可收藏并立即进入 Favorites、备注/标签重启保留、JSON 导入导出、详情展示 capabilities 或 Skill 摘要、Dashboard 无网络显示缓存数据 |
 | REQDOC-001 | REQ-005 Health, Version, and Activity Jobs | WS-05 Health, Version, and Activity Jobs | STAGE-04 | 待开始 | 测活/版本 job 可流式记录、可取消、写入 Activity 历史 |
 | REQDOC-001 | REQ-006 AI Explain, Security, and Roadmap Closure | WS-06 AI Explain, Security, and Roadmap Closure | STAGE-05 | 待开始 | AI 解释结构化、脱敏、风险摘要、MVP 总体验收和路线图收口 |
+| REQDOC-002 | REQ-001 Product Scope and Architecture | WS-01 Product Scope and Architecture | STAGE-00 | 参考证据已吸收 | brew-browser-style typed IPC、local-first desktop architecture 和 ADR-001 作为 planning constraints |
+| REQDOC-002 | REQ-002 Data Model, Storage, and Settings | WS-02 Data Model, Storage, and Settings | STAGE-01 | 参考证据已吸收 | settings/offline/cache strategy 进入数据底座验收关注点 |
+| REQDOC-002 | REQ-003 Source Adapters and Indexing | WS-03 Source Adapters and Indexing | STAGE-02 | 参考证据已吸收 | backend-mediated network adapters、offline fallback 和 URL/SSRF boundary |
+| REQDOC-002 | REQ-004 Discover, Favorites, and Dashboard UI | WS-04 Discover, Favorites, and Dashboard UI | STAGE-03 | 参考证据已吸收 | dense desktop UI、Cmd+K、detail drawer、activity drawer 和 Svelte state boundary |
+| REQDOC-002 | REQ-005 Health, Version, and Activity Jobs | WS-05 Health, Version, and Activity Jobs | STAGE-04 | 参考证据已吸收 | per-job structured streaming、cancellation 和 JobRunner event contract |
+| REQDOC-002 | REQ-006 AI Explain, Security, and Roadmap Closure | WS-06 AI Explain, Security, and Roadmap Closure | STAGE-05 | 参考证据已吸收 | network/offline/privacy controls、AI redaction 和 product verification matrix |

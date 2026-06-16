@@ -1,0 +1,114 @@
+# MCP Browser Verification Matrix
+
+更新时间：2026-06-16
+状态：project planning standard
+Requirement IDs：REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006
+Workstream IDs：WS-01, WS-02, WS-03, WS-04, WS-05, WS-06
+
+## 作用
+
+本矩阵定义 `MCP Skills Browser` 每个阶段的验证入口。STAGE-00 已创建 Tauri/SvelteKit/Rust 业务骨架，后续阶段在此基础上逐步补齐 storage、adapter、job、AI explain 和安全检查。
+
+## Always-On Governance Checks
+
+共享文档或 harness 变更后运行：
+
+```bash
+.codex/hooks/run_with_repo_python.sh scripts/check_requirements_shape.py
+.codex/hooks/run_with_repo_python.sh scripts/check_ai_governance.py
+.codex/hooks/run_with_repo_python.sh scripts/check_context_budget.py
+.codex/hooks/run_with_repo_python.sh scripts/check_code_shape.py --all
+git diff --check
+```
+
+## Product Checks By Stage
+
+| Stage | Required Verification | Status |
+| --- | --- | --- |
+| STAGE-00 | app skeleton starts; `dashboard_summary()` mock command returns typed response; app shell screenshot/smoke; no shell plugin unless ADR-backed | passed |
+| STAGE-01 | SQLite migration repeatability; settings/source/catalog/favorite persistence; future-stage reference tables; settings corrupt fail-closed; redaction unit tests; keyring/reference-only secret storage review | passed |
+| STAGE-02 | adapter parse tests; local skill scan fixture; duplicate sync and GitHub duplicate-upsert fixtures; custom JSON invalid fixture; Official/GitHub bounded parser fixtures; custom JSON / Official Registry / GitHub Repository fetch/cache/TTL/stale/force-refresh fake transport fixtures; offline cache search; Discover sync/search/detail/favorite/filter/sort/refresh bridge smoke; responsive layout smoke; SSRF/URL fixtures; stale fallback age summary test | passed |
+| STAGE-03 | frontend search/filter/favorite smoke; keyboard/drawer behavior; Favorites note/tag persistence; JSON import/export; Dashboard cached data; screenshot review; no raw HTML/external fetch/tracking audit | partial |
+| STAGE-04 | JobRunner event tests; cancellation tests; duplicate job behavior; event output cap; health/version fake adapter tests | planned |
+| STAGE-05 | AI explain redaction tests; prompt-boundary tests; risk scanner fixtures; provider key not returned to frontend; MVP acceptance checklist | planned |
+
+## Planned Command Families
+
+STAGE-00 已落地命令：
+
+- Frontend typecheck：`pnpm check`
+- Frontend static build：`pnpm build`
+- Rust check：`cargo check --manifest-path src-tauri/Cargo.toml`
+- Rust unit tests：`cargo test --manifest-path src-tauri/Cargo.toml`
+- Tauri build smoke：`pnpm tauri build --debug --no-bundle --ci`
+- Browser smoke：open `http://127.0.0.1:5173/` and verify nav, empty states, security boundary, Activity drawer, and zero console errors.
+
+STAGE-01 已落地命令：
+
+- Settings/storage tests：`cargo test --manifest-path src-tauri/Cargo.toml`
+- Settings browser smoke：open `http://127.0.0.1:5173/`, navigate to Settings, verify storage summary/default fail-closed settings/save fallback, and zero console errors.
+- Sources/redaction tests：`cargo test --manifest-path src-tauri/Cargo.toml`
+- Sources browser smoke：open `http://127.0.0.1:5173/`, navigate to Discover, verify Sources panel, seed defaults, create custom JSON source in browser preview fallback, and zero console errors.
+- Catalog/favorites/activity tests：`cargo test --manifest-path src-tauri/Cargo.toml`
+- Favorites browser smoke：open `http://127.0.0.1:5173/`, navigate to Favorites, seed sample catalog, save favorite, verify Activity drawer includes `catalog_seeded` and `favorite_saved`, and zero console errors.
+- Future-stage reference table tests：`cargo test --manifest-path src-tauri/Cargo.toml storage::tests::future_stage_tables_reference_catalog_items`
+- Corrupt settings fixture：`cargo test --manifest-path src-tauri/Cargo.toml settings::tests::corrupt_settings_row_fails_closed_from_real_database_fixture`
+- Secret storage review：[ADR-003 Reference-Only Secret Storage Boundary](../adr/ADR-003-reference-only-secret-storage-boundary.md)
+
+后续计划命令：
+
+- STAGE-02 首切片 tests：`cargo test --manifest-path src-tauri/Cargo.toml adapters::tests`
+- STAGE-02 source parser tests：`cargo test --manifest-path src-tauri/Cargo.toml source_parsers::tests`
+- STAGE-02 URL/SSRF tests：`cargo test --manifest-path src-tauri/Cargo.toml network::tests`
+- STAGE-02 network source tests：`cargo test --manifest-path src-tauri/Cargo.toml adapters::tests` and `cargo test --manifest-path src-tauri/Cargo.toml network::tests`; coverage includes custom JSON / Official Registry / GitHub Repository Settings/source network gates, URL normalization, bounded fetch/cache, TTL fresh reuse, typed force-refresh revalidation, expired conditional revalidation, stale fallback age summary, redirect recheck and response cap.
+- STAGE-02 Discover browser smoke：open `http://127.0.0.1:5173/`, navigate to Discover, verify Sources panel, Catalog Search, detail panel, favorite/remove bridge, favorite/source-kind/metadata-key filters, sort control, network-capable source Refresh entry, Seed defaults, Search, backend-required sync error in browser preview, and no horizontal overflow at default 1280px and 390px viewport.
+- Rust clippy with warnings denied when stable
+- storage/settings migration smoke
+- adapter/indexing fixtures
+- job streaming/cancellation tests
+- AI redaction fixtures
+- security/static boundary checks
+
+## Security Checks
+
+产品安全检查候选：
+
+- frontend external `fetch()` boundary
+- frontend raw HTML / `innerHTML` / `eval` boundary
+- third-party analytics/font/script boundary
+- Tauri plugin/capability allowlist
+- Tauri command side-effect registry
+- IPC DTO camelCase / typed error shape
+- URL scheme allowlist
+- SSRF denylist fixtures
+- env/secret redaction fixtures
+- settings corrupt fail-closed fixture
+- keyring/reference-only secret storage review
+- Activity event output cap fixture
+- AI explain input material redaction
+- Activity log safe-output fixtures
+
+这些检查先作为 review-required；有真实样本、误报率和修复路径后再评估 blocking。
+
+## Release-Candidate Checks
+
+Release 前候选命令：
+
+- `cargo test`
+- `cargo clippy -- -D warnings`
+- `cargo audit`
+- `cargo deny check`
+- `npm audit` or package-manager equivalent
+- `gitleaks detect`
+- `semgrep` with project rules
+- Tauri build smoke
+- browser/screenshot smoke
+
+这些命令需要等 STAGE-00 骨架和 package manager 确定后再写成真实脚本。
+
+## 关联文档
+
+- [MCP Browser Backend API Contract](./mcp-browser-backend-api-contract.md)
+- [MCP Browser Frontend System](./mcp-browser-frontend-system.md)
+- [MCP Browser Network Boundary](../security/mcp-browser-network-boundary.md)
+- [需求追踪矩阵](../../requirements/traceability-matrix.md)

@@ -1,0 +1,242 @@
+export type SideEffectClass = 'readOnlyMock' | 'readOnly' | 'localWrite' | 'network' | 'externalProcess';
+
+export type CommandResponse<T> = {
+  ok: true;
+  data: T;
+  sideEffect: SideEffectClass;
+};
+
+export type AppError = {
+  code: string;
+  message: string;
+  retryable: boolean;
+  remediation?: string;
+  jobId?: string;
+  diagnosticId?: string;
+};
+
+export type StageStatus = 'ok' | 'unknown' | 'manualOnly' | 'unsupported';
+
+export type NavigationSummary = {
+  id: string;
+  label: string;
+  status: StageStatus;
+  message: string;
+};
+
+export type ActivitySummary = {
+  id: string;
+  eventType: string;
+  message: string;
+  timestamp: string;
+};
+
+export type DashboardSummary = {
+  productName: string;
+  stage: string;
+  requirementIds: string[];
+  workstreamIds: string[];
+  commandGroups: string[];
+  securityBoundaries: string[];
+  navigation: NavigationSummary[];
+  activity: ActivitySummary[];
+  generatedAt: string;
+};
+
+export type SafeOutputPolicy = 'bounded' | 'redactedOnly';
+
+export type StorageHealth = 'ok' | 'failClosed';
+
+export type SecretStatus = {
+  aiProviderKeyConfigured: boolean;
+  githubTokenConfigured: boolean;
+  mcpAuthTokenConfigured: boolean;
+};
+
+export type AppSettings = {
+  networkEnabled: boolean;
+  manualSyncOnly: boolean;
+  aiExplainEnabled: boolean;
+  cacheTtlMinutes: number;
+  safeOutputPolicy: SafeOutputPolicy;
+  secrets: SecretStatus;
+  updatedAt: string;
+};
+
+export type StorageSummary = {
+  health: StorageHealth;
+  databaseFileName: string;
+  schemaVersion: number;
+  settingsInitialized: boolean;
+  message: string;
+};
+
+export type SettingsState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  settings: AppSettings;
+  storage: StorageSummary;
+};
+
+export type SettingsUpdateRequest = {
+  networkEnabled?: boolean;
+  manualSyncOnly?: boolean;
+  aiExplainEnabled?: boolean;
+  cacheTtlMinutes?: number;
+  safeOutputPolicy?: SafeOutputPolicy;
+};
+
+export type SourceKind =
+  | 'officialRegistry'
+  | 'gitHubRepository'
+  | 'localSkillDirectory'
+  | 'customJsonCatalog';
+
+export type SourceConfigStatus = 'configured' | 'missing' | 'corrupt';
+
+export type SourceConfigSummary = {
+  status: SourceConfigStatus;
+  locationDisplay?: string;
+};
+
+export type SourceRecord = {
+  id: string;
+  label: string;
+  kind: SourceKind;
+  enabled: boolean;
+  networkAllowed: boolean;
+  configuration: SourceConfigSummary;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SourceSummary = {
+  total: number;
+  enabled: number;
+  networkAllowed: number;
+  localOnly: number;
+};
+
+export type SourcesState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  sources: SourceRecord[];
+  summary: SourceSummary;
+};
+
+export type SourceCreateRequest = {
+  label: string;
+  kind: SourceKind;
+  enabled: boolean;
+  networkAllowed: boolean;
+  location?: string;
+};
+
+export type SourceUpdateRequest = {
+  id: string;
+  label?: string;
+  enabled?: boolean;
+  networkAllowed?: boolean;
+};
+
+export type SourceDeleteRequest = {
+  id: string;
+};
+
+export type CatalogItemType = 'mcpServer' | 'agentSkill';
+
+export type CatalogMetadataSummary = {
+  keys: string[];
+};
+
+export type CatalogItemRecord = {
+  id: string;
+  sourceId: string;
+  sourceLabel: string;
+  name: string;
+  itemType: CatalogItemType;
+  summary: string;
+  metadata: CatalogMetadataSummary;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CatalogSummary = {
+  total: number;
+  mcpServers: number;
+  agentSkills: number;
+};
+
+export type CatalogState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  items: CatalogItemRecord[];
+  summary: CatalogSummary;
+};
+
+export type CatalogGetRequest = {
+  itemId: string;
+};
+
+export type CatalogGetState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  item: CatalogItemRecord;
+};
+
+export type CatalogSearchRequest = {
+  query?: string;
+  itemType?: CatalogItemType;
+  sourceId?: string;
+  limit?: number;
+};
+
+export type SourceSyncRequest = {
+  sourceId: string;
+  forceRefresh?: boolean;
+};
+
+export type SourceSyncSummary = {
+  itemsIndexed: number;
+  stale: boolean;
+  message: string;
+};
+
+export type SourceSyncState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  sourceId: string;
+  sourceKind: SourceKind;
+  summary: SourceSyncSummary;
+  catalog: CatalogState;
+};
+
+export type FavoriteRecord = {
+  item: CatalogItemRecord;
+  note: string;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type FavoritesSummary = {
+  total: number;
+  tagged: number;
+};
+
+export type FavoritesState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  favorites: FavoriteRecord[];
+  summary: FavoritesSummary;
+};
+
+export type FavoriteUpsertRequest = {
+  itemId: string;
+  note?: string;
+  tags?: string[];
+};
+
+export type FavoriteDeleteRequest = {
+  itemId: string;
+};

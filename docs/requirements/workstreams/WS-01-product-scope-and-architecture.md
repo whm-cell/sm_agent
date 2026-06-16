@@ -26,6 +26,7 @@
 - Rust Tauri command grouping
 - Shared response/error types
 - README 或内部安全边界文档
+- Backend API contract and ADR-001 planning constraint
 
 ## 阶段拆分建议
 
@@ -38,14 +39,18 @@
 - 前端可调用只读 `dashboard_summary()` mock command。
 - command 返回统一成功/失败结构。
 - 文档明确不自动写客户端配置、不默认执行 tools/scripts。
+- mock command 遵守 [MCP Browser Backend API Contract](../../ai/standards/mcp-browser-backend-api-contract.md) 的 typed response/error boundary。
 
 ## 风险与依赖
 
 - 需要先选择并验证 Tauri/SvelteKit 初始化命令。
 - 不应在本工作流中提前实现真实 adapter、AI explain 或健康检查。
+- `brew-browser` 技术栈和 UI 已在 STAGE-00 骨架层验证并由 ADR-001 采纳；后续 storage、adapter、network、job 和 AI explain 仍需单独验证。
 
 ## 关联文档
 
 - 需求追踪矩阵：[traceability-matrix.md](../traceability-matrix.md)
+- 参考证据：[REQDOC-002 brew-browser Reference Evidence](../source/REQDOC-002-brew-browser-reference.md)
+- ADR：[ADR-001 brew-browser-style Local-First Desktop Architecture](../../ai/adr/ADR-001-brew-browser-style-local-first-desktop-architecture.md)
 - 当前阶段 `status`：[stage-00-harness-initialization.md](../../ai/status/stage-00-harness-initialization.md)
 - 相关 `handoff`：[stage-00-harness-initialization.md](../../ai/handoffs/active/stage-00-harness-initialization.md)

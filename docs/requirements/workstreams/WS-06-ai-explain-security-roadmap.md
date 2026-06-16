@@ -28,6 +28,7 @@
 - Risk scanner
 - Detail/Dashboard risk presentation
 - MVP acceptance checklist
+- Product verification matrix and network/privacy controls
 
 ## 阶段拆分建议
 
@@ -41,14 +42,18 @@
 - 失败错误可理解。
 - 风险级别和风险摘要可见。
 - MVP 总体验收有明确记录。
+- AI/network/privacy/offline controls 在 MVP acceptance checklist 中有通过/未通过记录。
 
 ## 风险与依赖
 
 - 依赖 WS-02、WS-03 和 WS-05 的 metadata、health/version result 与 activity。
 - 默认应允许关闭 AI explain；外部文本不能进入系统指令层。
+- 解释输入、Activity 输出和 provider error 必须遵守 network/redaction/error boundary。
 
 ## 关联文档
 
 - 需求追踪矩阵：[traceability-matrix.md](../traceability-matrix.md)
+- 参考证据：[REQDOC-002 brew-browser Reference Evidence](../source/REQDOC-002-brew-browser-reference.md)
+- 相关标准：[MCP Browser Network Boundary](../../ai/security/mcp-browser-network-boundary.md)、[MCP Browser Verification Matrix](../../ai/standards/mcp-browser-verification-matrix.md)
 - 当前阶段 `status`：待后续阶段建立
 - 相关 `handoff`：待后续阶段建立

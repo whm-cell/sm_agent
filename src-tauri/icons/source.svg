@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MCP Skills Browser icon">
+  <rect width="512" height="512" rx="88" fill="#1f2328"/>
+  <path d="M128 160h256v192H128z" fill="#f6f8fa"/>
+  <path d="M160 200h88v28h-88zm0 52h192v24H160zm0 48h152v24H160z" fill="#0969da"/>
+  <circle cx="344" cy="214" r="18" fill="#1a7f37"/>
+  <circle cx="344" cy="276" r="18" fill="#9a6700"/>
+  <path d="M116 132h280v56H116z" fill="#d8dee4"/>
+  <path d="M156 160h32m28 0h32m28 0h32" stroke="#59636e" stroke-width="16" stroke-linecap="round"/>
+</svg>

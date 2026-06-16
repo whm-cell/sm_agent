@@ -1,0 +1,27 @@
+[package]
+name = "mcp-skills-browser"
+version = "0.0.0"
+description = "Local-first desktop browser for MCP servers and Agent Skills"
+authors = ["MCP Skills Browser contributors"]
+edition = "2021"
+
+[lib]
+name = "mcp_skills_browser_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "mcp-skills-browser"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+rusqlite = { version = "0.40.1", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tauri = { version = "2", features = [] }
+thiserror = "2"
+url = "2"

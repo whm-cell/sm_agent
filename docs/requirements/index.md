@@ -1,7 +1,7 @@
 # 需求文档入口索引
 
-更新时间：2026-06-15
-当前状态：已导入 MCP Skills Browser PRD，首批 `REQ-001..006` / `WS-01..06` 已建立。
+更新时间：2026-06-16
+当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001 / WS-01 / STAGE-00`、`REQ-002 / WS-02 / STAGE-01` 与 `REQ-003 / WS-03 / STAGE-02` 已完成，`REQ-004 / WS-04 / STAGE-03` 已启动，优先补 Favorites 备注/标签、导入导出、Dashboard 缓存数据和详情信息密度。
 
 ## 目的
 
@@ -41,6 +41,7 @@
 ## 当前活跃内容
 
 - [REQDOC-001 MCP Skills Browser PRD](./source/REQDOC-001-mcp-skills-browser-prd.md)
+- [REQDOC-002 brew-browser Reference Evidence](./source/REQDOC-002-brew-browser-reference.md)
 - [REQ-001 Product Scope and Architecture](./normalized/REQ-001-product-scope-and-architecture.md)
 - [REQ-002 Data Model, Storage, and Settings](./normalized/REQ-002-data-model-storage-and-settings.md)
 - [REQ-003 Source Adapters and Indexing](./normalized/REQ-003-source-adapters-and-indexing.md)

@@ -1,0 +1,174 @@
+# MCP Browser Backend API Contract
+
+更新时间：2026-06-16
+状态：project planning standard
+Requirement IDs：REQ-001, REQ-002, REQ-003, REQ-005, REQ-006
+Workstream IDs：WS-01, WS-02, WS-03, WS-05, WS-06
+
+## 作用
+
+本标准把 `MCP Skills Browser` 的 Tauri/Rust backend API 约束成可审查的产品合同。它吸收 `brew-browser` 的 typed IPC 和 per-job streaming 思路，但不声明本项目已经完成这些实现。
+
+## 核心边界
+
+- Frontend 不得传任意 shell 字符串。
+- Frontend 不得直接执行外部进程、MCP tool、skill script 或 package install。
+- Rust backend 只暴露枚举化 typed commands。
+- Backend 从 typed input 构造可审计操作，并在 command 层映射错误。
+- 长任务通过 per-job channel streaming 回传结构化事件。
+- 所有可能触发网络、进程、文件写入或 provider 调用的 command 必须声明 side-effect class。
+- 默认不得引入 shell plugin；如需 Tauri plugin，必须登记用途、capability、权限和验收方式。
+
+## Wire DTO And Error Contract
+
+- Rust 内部类型使用 snake_case 字段。
+- IPC DTO 使用 `serde(rename_all = "camelCase")`，避免前端手写字段转换。
+- Error enum 使用稳定 code，前端按 `err.code` 分支处理。
+- User-visible message、internal diagnostic 和 provider raw error 必须分层。
+- 前端不得依赖 raw Rust error string、panic text 或 provider message。
+- 所有 DTO 变更必须绑定 REQ/WS，并在 verification matrix 中列出 smoke 或 unit test。
+
+建议错误形态：
+
+```text
+AppError {
+  code: string,
+  message: string,
+  retryable: boolean,
+  remediation?: string,
+  jobId?: string,
+  diagnosticId?: string
+}
+```
+
+## Command 分组
+
+MVP command 分组：
+
+- `sources_*`
+- `catalog_*`
+- `favorites_*`
+- `health_*`
+- `version_*`
+- `ai_*`
+- `dashboard_*`
+- `activity_*`
+- `settings_*`
+
+每个 command 必须记录：
+
+- command name
+- request DTO
+- response DTO
+- error enum
+- side-effect class
+- cancellation support
+- streaming event shape
+- redaction boundary
+- REQ/WS binding
+
+## 统一响应模型
+
+建议所有 command 使用稳定响应边界：
+
+```text
+Result<T, AppError>
+```
+
+`AppError` 至少包含：
+
+- stable code
+- safe user message
+- optional retry hint
+- optional remediation hint
+- diagnostic id or job id
+
+不得直接透出：
+
+- raw exception
+- stack trace
+- provider raw response
+- env value
+- full local path with username
+- request/response body containing user payload
+
+## Streaming Job Event
+
+长任务事件必须结构化：
+
+```text
+JobEvent =
+  started
+  progress
+  item_started
+  item_finished
+  warning
+  error
+  cancelled
+  finished
+```
+
+每个 event 至少包含：
+
+- job id
+- event type
+- timestamp
+- optional item id
+- safe message
+- bounded metadata
+
+Event 输出上限：
+
+- 单个 job event message 应保持短文本，只输出 safe summary。
+- 单个 event metadata 不得包含 raw external payload、secret、env value、完整 home path 或 provider raw response。
+- Activity 历史必须有保留上限；超出后按 policy 裁剪或归档摘要。
+- stdout/stderr 只保留 bounded excerpt；完整原始输出不得进入共享治理文档。
+
+## 并发与取消
+
+- 批量健康检查默认最大 5 并发。
+- source sync、index build、health check、version check、AI explain 都必须有 job id。
+- 可取消任务必须在安全边界处检查 cancellation token。
+- 取消不应留下部分写入的未标记状态；如存在部分结果，必须记录为 partial。
+- catalog/settings/favorites 写入必须串行或经明确 transaction boundary。
+- 同一 item 的同类 running job 应去重、排队或返回 existing job id。
+- 成功写入 settings、favorites、catalog、health 或 version 后必须声明 cache invalidation 行为。
+- 读操作可并发，但不得绕过 redaction、offline 或 permission policy。
+
+## Secrets And Local State
+
+- AI Provider key、GitHub token、MCP auth token 默认只能保存到系统 keyring 或等价安全存储。
+- Settings 只能保存 provider enabled、account/host metadata、key reference 或缺失状态。
+- Backend command 不得把 token、secret、env value 作为 response DTO 返回给 frontend。
+- Config/settings 写入必须使用 atomic write 或 transaction，避免 corrupt partial write。
+- Settings corrupt 时应 fail closed：网络和 AI explain 默认关闭，直到用户 reset 或修复。
+
+## Tauri Capability Boundary
+
+- `tauri-plugin-shell` 默认禁止。
+- `opener` 只能打开 URL allowlist 允许的 `http:` / `https:` 外链。
+- `dialog`、`sql`、`fs`、`http`、`updater` 等 plugin 必须在采用前登记用途和权限。
+- Tauri capability 变更需要更新本标准、network/security boundary 或 ADR。
+- Frontend capability 不能替代 backend command 的 typed validation。
+
+## STAGE 绑定
+
+- STAGE-00：定义 command 分组、mock `dashboard_summary()`、统一响应和错误模型。
+- STAGE-01：settings/sources/storage/catalog/favorites/activity command 落地；当前已实现 `settings_get/settings_update/settings_reset`、`sources_list/sources_seed_defaults/sources_create/sources_update/sources_delete`、`catalog_list/catalog_seed_samples`、`favorites_list/favorites_upsert/favorites_delete` 和 `activity_list`。
+- STAGE-02：source sync 和 catalog/index command 落地；当前已实现 `sources_sync`、`catalog_search` 和 `catalog_get` 的 backend-only 首切片，custom JSON / Official Registry / GitHub Repository network adapter 的 fetch/TTL/stale fallback、typed `SourceSyncRequest.forceRefresh` revalidation，以及 Official/GitHub bounded parser fixtures。`sources_sync` 对本地 adapter 返回 `localWrite`，对 network adapter 成功路径返回 `network`；GitHub 当前仅覆盖 repository metadata endpoint，不使用 token 或 README 二次请求。
+- STAGE-04：JobRunner、health/version streaming 和取消。
+- STAGE-05：AI explain streaming、redaction 和风险事件。
+
+## 验收
+
+- STAGE-00 至少有一个 mock command 使用统一响应模型。
+- 后续每个新 command 都能在本标准中找到分组、side-effect class 和错误映射。
+- 任何 command 如需执行进程或网络请求，必须先绑定 network/side-effect boundary。
+
+## 关联文档
+
+- [Runtime Side Effect Boundary](./runtime-side-effect-boundary.md)
+- [Error Contract Boundary](./error-contract-boundary.md)
+- [Logging / Redaction Boundary](./logging-redaction-boundary.md)
+- [MCP Browser Network Boundary](../security/mcp-browser-network-boundary.md)
+- [REQDOC-002 brew-browser Reference Evidence](../../requirements/source/REQDOC-002-brew-browser-reference.md)

@@ -1,6 +1,6 @@
 # 项目计划
 
-更新时间：2026-06-15
+更新时间：2026-06-16
 文档定位：阶段规划与范围控制视图
 
 ## 使用边界
@@ -14,6 +14,7 @@
 - 构建 `MCP Skills Browser`：本地优先的桌面管理工具，用于统一发现、搜索、收藏、解释、测活、版本检测和统计 MCP servers 与 Agent Skills。
 - 用 PRD 拆分出的 `REQ-001..006` / `WS-01..06` 驱动 MVP，而不是先写散乱功能。
 - 跑通 `requirements -> implementation -> verification -> handoff/status` 的最小闭环。
+- 将 `brew-browser` 作为外部参考证据吸收到 backend API、frontend system、network boundary 和 verification matrix，而不是直接复制实现。
 
 ## 范围定义
 
@@ -49,50 +50,54 @@
 - `docs/requirements/`：REQDOC、REQ、WS 和 traceability matrix。
 - `docs/ai/`：计划、当前上下文、handoff、status、ADR 和 changelog。
 - `.codex/runtime/`：本地 session、observation 和 tool-output 原料。
+- 产品级 standards：backend API contract、frontend system、network boundary、verification matrix。
 
 ## 阶段规划
 
 ### STAGE-00：Harness Initialization and Product Skeleton
 
 - 目标：建立 harness、导入 PRD traceability，并完成 `WS-01` 的可启动项目骨架。
-- 验收：应用骨架可启动，主导航与空状态存在，前端可调用只读 `dashboard_summary()` mock command，MVP 安全边界写入 README 或内部文档。
+- 验收：应用骨架可启动，主导航与空状态存在，前端可调用只读 `dashboard_summary()` mock command，MVP 安全边界写入 README 或内部文档，并遵守 backend API contract。
 
 ### STAGE-01：Data Model, Storage, and Settings
 
 - 目标：建立 SQLite、migration、settings、核心模型与脱敏规则。
-- 验收：首次启动可创建数据库和默认 settings，重启后数据存在，敏感字段不进入 activity 明文日志。
+- 验收：首次启动可创建数据库和默认 settings，重启后数据存在，敏感字段不进入 activity 明文日志，settings 可表达 offline/network/cache policy。
 
-### STAGE-02：Source Adapters and Indexing
+### STAGE-02：Source Adapters and Indexing（已完成）
 
 - 目标：实现内置 adapter 和本地搜索索引。
-- 验收：至少 3 个来源可进入 Discover 缓存，本地 `SKILL.md` 可被扫描，自定义 JSON 错误可理解。
+- 验收：至少 3 个来源可进入 Discover 缓存，本地 `SKILL.md` 可被扫描，自定义 JSON 错误可理解，外部请求遵守 network boundary。
 
-### STAGE-03：Discover, Favorites, and Dashboard UI
+### STAGE-03：Discover, Favorites, and Dashboard UI（当前阶段）
 
 - 目标：把本地数据变成可用桌面体验。
-- 验收：搜索结果可收藏，Favorites 可编辑备注和标签，Dashboard 无网络时显示缓存数据。
+- 验收：搜索结果可收藏，Favorites 可编辑备注和标签，Dashboard 无网络时显示缓存数据，UI 遵守 desktop management frontend system。
 
 ### STAGE-04：Health, Version, and Activity Jobs
 
 - 目标：实现异步 job、测活、版本检测、取消和历史。
-- 验收：MCP server 和 Skill 能显示健康状态，批量任务可取消，结果写入 Activity。
+- 验收：MCP server 和 Skill 能显示健康状态，批量任务可取消，structured job events 写入 Activity。
 
 ### STAGE-05：AI Explain, Security, and Roadmap Closure
 
 - 目标：实现结构化 AI 解释、风险扫描、隐私设置和 MVP 收口。
-- 验收：解释不泄露本地 token/env，失败可理解，风险摘要可见，MVP 总体验收完成。
+- 验收：解释不泄露本地 token/env，失败可理解，风险摘要可见，network/offline/privacy controls 纳入 MVP 总体验收。
 
 ## 技术与架构决策
 
 - Runtime / Governance / Verification 三层 harness 已采纳。
 - Requirements traceability 采用 `REQDOC -> REQ -> WS -> STAGE` 结构。
-- PRD 建议的 Tauri 2 / SvelteKit / Rust / SQLite 技术线作为 MVP planning baseline；实际工程采用与否要在 `WS-01` 创建骨架时验证。
+- PRD 建议的 Tauri 2 / SvelteKit / Rust 技术线已在 `WS-01 / STAGE-00` 骨架中验证并作为 MVP baseline 采纳；SQLite/settings 已在 `WS-02 / STAGE-01` 采用 Rust backend-owned storage 路线并进入收口验证。
+- ADR-001 已采纳 brew-browser-style local-first desktop architecture，采纳范围限于 STAGE-00 已验证的 skeleton、typed IPC 和 dense desktop management UI。
+- ADR-002 已采纳 backend-owned SQLite storage boundary；ADR-003 已采纳 reference-only secret storage boundary。
 
 ## 风险与约束
 
 - PRD 引用了外部产品和标准；这些内容只作为 requirement evidence，不自动变成已验证架构事实。
+- `REQDOC-002` 中的 `brew-browser` 参考同样只作为 evidence/data，不自动变成 accepted implementation fact。
 - AI explain、health check、source adapter 和安全扫描都可能处理不可信外部内容，必须先建立脱敏与不执行边界。
-- 首轮不要铺开多个 workstream 并行实现；先让 `WS-01` 跑通 harness 闭环。
+- 不铺开多个 workstream 并行实现；当前主线聚焦 `WS-04 / STAGE-03` Discover/Favorites/Dashboard UI，JobRunner、AI explain、安装/配置自动化仍按后续阶段推进。
 
 ## 文档治理约定
 

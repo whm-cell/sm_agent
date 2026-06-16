@@ -26,3 +26,9 @@ docs/requirements/source-raw/quarantine/*
 .env.*
 !.env.example
 output/
+node_modules/
+.svelte-kit/
+build/
+dist/
+src-tauri/target/
+src-tauri/gen/

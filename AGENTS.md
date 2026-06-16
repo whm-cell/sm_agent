@@ -11,8 +11,10 @@ The harness goal is to keep product work resumable, traceable, and auditable acr
 - The product requirements currently live in `01原始需求文档/01-prd.md` and `02阶段拆分/*.md`.
 - The canonical harness truth lives in `docs/ai/*` and `docs/requirements/*`.
 - The repository has been initialized with the portable `new_pro_standard` harness.
-- No Tauri/SvelteKit/Rust application skeleton has been created yet.
-- The target MVP stack is a planning baseline from the PRD: Tauri 2, SvelteKit/Svelte 5/TypeScript, Rust Tauri commands, SQLite plus JSON settings. Treat this as implementation guidance until validated by the first project skeleton.
+- The Tauri 2 + SvelteKit/Svelte 5 + Rust command skeleton has been created and smoke tested.
+- STAGE-01 has passed closure verification with backend-owned SQLite storage, settings commands, local `sources_*` registry commands, sample catalog/favorites commands, future-stage reference tables, safe Activity writes, real corrupt settings fail-closed fixture, ADR-003 reference-only secret boundary, and initial redaction fixtures.
+- STAGE-02 has started with backend-owned source adapter/indexing foundations: local `SKILL.md` sync, local custom JSON file parse, custom JSON `https` fetch + stale cache, cached `catalog_search/catalog_get`, `sources_sync`, URL/SSRF deny fixtures, and Discover source sync/search UI with user-facing error display.
+- The target MVP stack is now Tauri 2, SvelteKit/Svelte 5/TypeScript, Rust Tauri commands, and Rust-owned SQLite storage. Client config writes, shell execution, network adapters, and AI provider calls remain out of scope until their stages and boundaries are implemented.
 
 ## Product Boundaries
 
