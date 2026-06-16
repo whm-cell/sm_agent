@@ -29,7 +29,7 @@ git diff --check
 | STAGE-01 | SQLite migration repeatability; settings/source/catalog/favorite persistence; future-stage reference tables; settings corrupt fail-closed; redaction unit tests; keyring/reference-only secret storage review | passed |
 | STAGE-02 | adapter parse tests; local skill scan fixture; duplicate sync and GitHub duplicate-upsert fixtures; custom JSON invalid fixture; Official/GitHub bounded parser fixtures; custom JSON / Official Registry / GitHub Repository fetch/cache/TTL/stale/force-refresh fake transport fixtures; offline cache search; Discover sync/search/detail/favorite/filter/sort/refresh bridge smoke; responsive layout smoke; SSRF/URL fixtures; stale fallback age summary test | passed |
 | STAGE-03 | frontend search/filter/favorite smoke; keyboard/drawer behavior; Favorites note/tag persistence; JSON import/export; Dashboard cached data; detail metadata insights; screenshot review; no raw HTML/external fetch/tracking audit | passed |
-| STAGE-04 | JobRunner event tests; cancellation tests; duplicate job behavior; event output cap; health/version fake adapter tests; `activity_get(job_id)` detail tests | partial; local event transcript, Tauri event stream, item-boundary cancellation, fake health/version adapter, Activity write, Activity job detail and Dashboard rollup tests passed |
+| STAGE-04 | JobRunner event tests; cancellation tests; bounded scheduler tests; duplicate job behavior; event output cap; health/version fake adapter tests; `activity_get(job_id)` detail tests; Favorites latest health/version snapshot tests | partial; local event transcript, Tauri event stream, item-boundary cancellation, bounded scheduler max concurrency 5, fake health/version adapter, Activity write, Activity job detail, Dashboard rollup, and Favorites status linkage tests passed |
 | STAGE-05 | AI explain redaction tests; prompt-boundary tests; risk scanner fixtures; provider key not returned to frontend; MVP acceptance checklist | planned |
 
 ## Planned Command Families
@@ -70,9 +70,10 @@ STAGE-01 已落地命令：
 - STAGE-03 Dashboard browser smoke：open `http://127.0.0.1:5173/`, verify Dashboard local cache metrics, seed sample catalog/favorite through Favorites, reload Dashboard summary, and check no horizontal overflow at 1280px and 390px viewport.
 - STAGE-03 Detail insight tests：`cargo test --manifest-path src-tauri/Cargo.toml catalog::tests` covers capability/provenance/safety metadata summary and redaction of secret-like metadata.
 - STAGE-03 Detail browser smoke：open `http://127.0.0.1:5173/`, seed sample catalog, navigate to Discover, open a detail drawer, verify Skill/Capability summary, capabilities, provenance, metadata keys and Safety Boundary, and check no horizontal overflow at 1280px and 390px viewport.
-- STAGE-04 local job tests：`cargo test --manifest-path src-tauri/Cargo.toml jobs::tests` covers health/version typed event transcript, Tauri stream payload shape, result persistence, Activity write, partial batch, item-boundary running cancellation, cancel data path, path-like id rejection, `activity_get` job detail and Dashboard rollups.
+- STAGE-04 local job tests：`cargo test --manifest-path src-tauri/Cargo.toml jobs::tests` covers health/version typed event transcript, Tauri stream payload shape, result persistence, Activity write, partial batch, bounded scheduler windows, item-boundary running cancellation, cancel data path, path-like id rejection, `activity_get` job detail and Dashboard rollups.
+- STAGE-04 Favorites status linkage tests：`cargo test --manifest-path src-tauri/Cargo.toml favorites::tests` covers latest health/version snapshot hydration for Favorites without job rerun or network fetch.
 - STAGE-04 activity tests：`cargo test --manifest-path src-tauri/Cargo.toml activity::tests` covers Activity redaction and safe `jobId` summary exposure.
-- STAGE-04 frontend checks：`pnpm check` and `pnpm build` cover Health & Versions panel, Activity job detail UI, Dashboard health/version rollup DTOs and browser-preview fallback.
+- STAGE-04 frontend checks：`pnpm check` and `pnpm build` cover Health & Versions panel, Activity job detail UI, Dashboard health/version rollup DTOs, Favorites health/version status filters and browser-preview fallback.
 - Rust clippy with warnings denied when stable
 - storage/settings migration smoke
 - adapter/indexing fixtures

@@ -2,7 +2,7 @@
 
 更新时间：2026-06-16
 阶段：STAGE-04
-状态：进行中（streaming/cancel slice 已完成）
+状态：进行中（bounded scheduler 与 Favorites status linkage slices 已完成）
 
 ## 需求与工作流标识
 
@@ -12,20 +12,23 @@
 ## 当前阶段目标
 
 - 建立 backend-owned JobRunner、structured event contract、Activity history、health/version local result persistence。
-- 用 cached catalog metadata 支持单项/批量 health/version job、Tauri event stream 和 item-boundary cancellation。
+- 用 cached catalog metadata 支持单项/批量 health/version job、Tauri event stream、bounded batch scheduler 和 item-boundary cancellation。
 - 保持 MVP 边界：不真实执行 MCP initialize、skill scripts、package install 或客户端配置写入。
 
 ## 当前完成度
 
 - 已完成：health/version typed commands、`activity_get(job_id)` detail、Health & Versions UI、Dashboard rollup、Activity job detail UI。
 - 已完成：`mcp-job-event` Tauri event stream、running job row、incremental transcript persistence、item-boundary cancellation 和 Cancel UI。
-- 未开始：批量并发上限真实调度、Favorites 状态联动。
+- 已完成：批量任务默认最大 5 个 item 的 bounded scheduler、progress events、纯 cached metadata 并行 evaluation 和 UI scheduler 摘要。
+- 已完成：Favorites 读取本地 latest health/version 结果快照，并在 saved list 提供 linked counts、status chips 和 health/version filters。
 
 ## 本阶段关键成果
 
 - Health/version 只读取 cached metadata，写入 `activity_jobs`、`health_checks`、`version_checks` 和 Activity safe log。
 - `activity_get` 从 `activity_jobs.metadata_json` 读取 bounded transcript，并按 result metadata `jobId` 关联结果。
 - 运行开始即写 running row；每个 typed event 通过 `mcp-job-event` 发出并增量持久化；`jobs_cancel` 标记 running row，batch 在下一个 item 边界停止。
+- Batch scheduler 每批最多调度 5 个 item；evaluation 在线程中只处理已加载的 safe cached metadata，SQLite 写入和 event transcript 仍由主 job path 串行完成。
+- `favorites_list` 只从本地 `health_checks` / `version_checks` 最新行拼接状态摘要，不重新运行 job、不发起网络请求、不改变 import/export payload。
 
 ## 风险与阻塞
 
@@ -36,19 +39,21 @@
 
 ## 下一阶段重点
 
-- 继续 `REQ-005 / WS-05 / STAGE-04`，优先补批量并发上限真实调度。
-- 后续把 Favorites 与 health/version 状态联动，支持状态筛选和历史入口。
+- 继续 `REQ-005 / WS-05 / STAGE-04`，优先补 richer Health & Versions history 或进入 STAGE-04 收口 review。
 
 ## 验收判断
 
 - 已通过：job command 返回 job id、structured events、local-write side effect、partial/cancelled summary。
 - 已通过：health/version result persistence、Activity safe log、Dashboard rollup、`activity_get(job_id)` detail。
 - 已通过：Tauri command 路径发出 typed `mcp-job-event`；Health & Versions 可显示 live events 并发起 Cancel。
+- 已通过：批量任务按最大并发 5 形成 bounded scheduler windows，并在 summary/detail/UI 中暴露 scheduler 摘要。
+- 已通过：Favorites 可展示并过滤 latest local health/version 状态快照，且状态联动不触发 job rerun、network fetch 或外部执行。
 
 ## 已验证命令
 
 ```bash
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml favorites::tests
 cargo test --manifest-path src-tauri/Cargo.toml jobs::tests
 cargo test --manifest-path src-tauri/Cargo.toml activity::tests
 cargo test --manifest-path src-tauri/Cargo.toml dashboard::tests
@@ -63,14 +68,16 @@ pnpm tauri build --debug --no-bundle --ci
 git diff --check
 ```
 
-Browser smoke：`http://127.0.0.1:5173/` 覆盖 Dashboard、Health & Versions、Seed Samples、Run Health、Last Job Detail 和 Activity job detail；browser fallback 下 Cancel 初始禁用、detail 标记 `transcriptOnly`；1280px / 390px 无 horizontal overflow；console 仅 favicon 404。
+Browser smoke：`http://127.0.0.1:5173/` 覆盖 Dashboard、Health & Versions、Seed Samples、Run Health、Last Job Detail scheduler 摘要、Activity job detail scheduler 摘要，以及 Favorites latest health/version status chips、linked counts 和 filters；browser fallback 下 Cancel 初始禁用、detail 标记 `transcriptOnly`；1280px / 390px 无 horizontal overflow；console 仅 favicon 404。
 
 ## Next Best Work Review
 
 - Next：继续 `REQ-005 / WS-05 / STAGE-04`。
 - Completed slice：JobRunner typed event transcript、fake/local health/version adapter、Activity 写入 fixture、Health & Versions UI、Dashboard rollup 和 `activity_get(job_id)` detail。
 - Completed slice：Tauri `mcp-job-event` event stream、running job row 和 item-boundary cancellation token。
-- Next slice：批量并发上限真实调度、Favorites health/version 状态联动。
+- Completed slice：bounded batch scheduler，默认 max concurrency 5，progress events 和 scheduler summary。
+- Completed slice：Favorites latest health/version 状态联动，包含 backend snapshot hydration、UI linked counts、status chips 和 filters。
+- Next slice：richer Health & Versions history 或 STAGE-04 收口 review。
 - Decision：continue
 - Guardrails：不真实执行 MCP initialize、skill scripts、package installs、arbitrary shell、AI provider calls 或客户端配置写入。
 

@@ -210,6 +210,14 @@
             <dt>Events</dt>
             <dd>{jobsState.lastRun.events.length}</dd>
           </div>
+          <div>
+            <dt>Concurrency</dt>
+            <dd>{jobsState.lastRun.summary.scheduler.maxConcurrency}</dd>
+          </div>
+          <div>
+            <dt>Batches</dt>
+            <dd>{jobsState.lastRun.summary.scheduler.scheduledBatches}</dd>
+          </div>
         </dl>
         <div class="event-list">
           {#each jobsState.lastRun.events as event}

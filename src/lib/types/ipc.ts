@@ -284,10 +284,25 @@ export type SourceSyncState = {
   catalog: CatalogState;
 };
 
+export type FavoriteHealthState = {
+  status: HealthStatus;
+  message: string;
+  checkedAt: string;
+};
+
+export type FavoriteVersionState = {
+  status: VersionStatus;
+  installedVersion: string;
+  latestVersion: string;
+  checkedAt: string;
+};
+
 export type FavoriteRecord = {
   item: CatalogItemRecord;
   note: string;
   tags: string[];
+  latestHealth?: FavoriteHealthState;
+  latestVersion?: FavoriteVersionState;
   createdAt: string;
   updatedAt: string;
 };
@@ -418,12 +433,20 @@ export type VersionCheckRecord = {
   checkedAt: string;
 };
 
+export type JobSchedulerSummary = {
+  maxConcurrency: number;
+  scheduledBatches: number;
+  scheduledItems: number;
+  parallelEvaluation: boolean;
+};
+
 export type JobRunSummary = {
   totalItems: number;
   succeeded: number;
   failed: number;
   unknown: number;
   partial: boolean;
+  scheduler: JobSchedulerSummary;
 };
 
 export type JobRunState = {

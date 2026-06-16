@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -12,6 +13,7 @@ use crate::redaction;
 use crate::types::{DashboardHealthCacheSummary, DashboardVersionCacheSummary};
 
 const MAX_JOB_ITEMS: usize = 50;
+const MAX_BATCH_CONCURRENCY: usize = 5;
 pub const JOB_EVENT_NAME: &str = "mcp-job-event";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -51,7 +53,7 @@ impl JobStatus {
         }
     }
 
-    fn from_db(value: &str) -> Result<Self, AppError> {
+    pub(crate) fn from_db(value: &str) -> Result<Self, AppError> {
         match value {
             "running" => Ok(Self::Running),
             "succeeded" => Ok(Self::Succeeded),
@@ -102,7 +104,7 @@ impl HealthStatus {
         }
     }
 
-    fn from_db(value: &str) -> Result<Self, AppError> {
+    pub(crate) fn from_db(value: &str) -> Result<Self, AppError> {
         match value {
             "ok" => Ok(Self::Ok),
             "broken" => Ok(Self::Broken),
@@ -132,7 +134,7 @@ impl VersionStatus {
         }
     }
 
-    fn from_db(value: &str) -> Result<Self, AppError> {
+    pub(crate) fn from_db(value: &str) -> Result<Self, AppError> {
         match value {
             "current" => Ok(Self::Current),
             "outdated" => Ok(Self::Outdated),
@@ -215,12 +217,22 @@ pub struct VersionCheckRecord {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct JobSchedulerSummary {
+    pub max_concurrency: usize,
+    pub scheduled_batches: usize,
+    pub scheduled_items: usize,
+    pub parallel_evaluation: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct JobRunSummary {
     pub total_items: usize,
     pub succeeded: usize,
     pub failed: usize,
     pub unknown: usize,
     pub partial: bool,
+    pub scheduler: JobSchedulerSummary,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -291,11 +303,21 @@ struct HealthEvaluation {
     metadata: Value,
 }
 
+struct HealthBatchOutcome {
+    item_id: String,
+    evaluation: Result<HealthEvaluation, String>,
+}
+
 struct VersionEvaluation {
     status: VersionStatus,
     installed_version: String,
     latest_version: String,
     metadata: Value,
+}
+
+struct VersionBatchOutcome {
+    item_id: String,
+    evaluation: Result<VersionEvaluation, String>,
 }
 
 #[cfg(test)]
@@ -364,8 +386,9 @@ where
     let mut failed = 0;
     let mut unknown = 0;
     let mut cancelled = false;
+    let scheduler = scheduler_summary(item_ids.len());
 
-    for item_id in &item_ids {
+    for (batch_index, batch) in item_ids.chunks(MAX_BATCH_CONCURRENCY).enumerate() {
         if is_job_cancelled(conn, &job_id)? {
             cancelled = true;
             push_job_event(
@@ -375,8 +398,8 @@ where
                 event(
                     &job_id,
                     JobEventType::Cancelled,
-                    Some(item_id),
-                    "Job cancelled before processing the next item.",
+                    batch.first().map(String::as_str),
+                    "Job cancelled before scheduling the next batch.",
                     &now_iso(conn)?,
                 ),
                 streaming,
@@ -391,57 +414,165 @@ where
             &mut events,
             event(
                 &job_id,
-                JobEventType::ItemStarted,
-                Some(item_id),
-                "Checking cached health metadata.",
+                JobEventType::Progress,
+                None,
+                &format!(
+                    "Scheduled batch {}/{} with {} item(s); max concurrency {}.",
+                    batch_index + 1,
+                    scheduler.scheduled_batches,
+                    batch.len(),
+                    scheduler.max_concurrency
+                ),
                 &now_iso(conn)?,
             ),
             streaming,
             emit_event,
         )?;
 
-        match catalog::get_catalog_item(conn, item_id) {
-            Ok(item) => {
-                let checked_at = now_iso(conn)?;
-                let evaluation = evaluate_health(&item);
-                if evaluation.status == HealthStatus::Unknown {
-                    unknown += 1;
-                }
-                let record =
-                    insert_health_result(conn, &job_id, &item.id, evaluation, &checked_at)?;
+        let mut outcomes: Vec<Option<HealthBatchOutcome>> =
+            (0..batch.len()).map(|_| None).collect();
+        let mut items_to_evaluate = Vec::new();
+
+        for (position, item_id) in batch.iter().enumerate() {
+            if is_job_cancelled(conn, &job_id)? {
+                cancelled = true;
                 push_job_event(
                     conn,
                     &job_id,
                     &mut events,
                     event(
                         &job_id,
-                        JobEventType::ItemFinished,
-                        Some(&item.id),
-                        &format!("Health status: {}", record.status.as_str()),
-                        &checked_at,
-                    ),
-                    streaming,
-                    emit_event,
-                )?;
-                results.push(record);
-            }
-            Err(err) => {
-                failed += 1;
-                push_job_event(
-                    conn,
-                    &job_id,
-                    &mut events,
-                    event(
-                        &job_id,
-                        JobEventType::Error,
+                        JobEventType::Cancelled,
                         Some(item_id),
-                        &err.message,
+                        "Job cancelled before processing the next item.",
                         &now_iso(conn)?,
                     ),
                     streaming,
                     emit_event,
                 )?;
+                break;
             }
+
+            push_job_event(
+                conn,
+                &job_id,
+                &mut events,
+                event(
+                    &job_id,
+                    JobEventType::ItemStarted,
+                    Some(item_id),
+                    "Checking cached health metadata.",
+                    &now_iso(conn)?,
+                ),
+                streaming,
+                emit_event,
+            )?;
+
+            match catalog::get_catalog_item(conn, item_id) {
+                Ok(item) => items_to_evaluate.push((position, item)),
+                Err(err) => {
+                    outcomes[position] = Some(HealthBatchOutcome {
+                        item_id: item_id.clone(),
+                        evaluation: Err(err.message),
+                    });
+                }
+            }
+        }
+
+        if cancelled {
+            break;
+        }
+
+        let mut handles = Vec::new();
+        for (position, item) in items_to_evaluate {
+            handles.push(thread::spawn(move || {
+                let item_id = item.id.clone();
+                let evaluation = evaluate_health(&item);
+                (position, item_id, evaluation)
+            }));
+        }
+
+        for handle in handles {
+            let (position, item_id, evaluation) = handle
+                .join()
+                .map_err(|_| AppError::storage("Health batch worker failed."))?;
+            outcomes[position] = Some(HealthBatchOutcome {
+                item_id,
+                evaluation: Ok(evaluation),
+            });
+        }
+
+        for outcome in outcomes.into_iter().flatten() {
+            if is_job_cancelled(conn, &job_id)? {
+                cancelled = true;
+                push_job_event(
+                    conn,
+                    &job_id,
+                    &mut events,
+                    event(
+                        &job_id,
+                        JobEventType::Cancelled,
+                        Some(&outcome.item_id),
+                        "Job cancelled before saving the next item result.",
+                        &now_iso(conn)?,
+                    ),
+                    streaming,
+                    emit_event,
+                )?;
+                break;
+            }
+
+            match outcome.evaluation {
+                Ok(evaluation) => {
+                    let checked_at = now_iso(conn)?;
+                    if evaluation.status == HealthStatus::Unknown {
+                        unknown += 1;
+                    }
+                    let record = insert_health_result(
+                        conn,
+                        &job_id,
+                        &outcome.item_id,
+                        evaluation,
+                        &checked_at,
+                    )?;
+                    push_job_event(
+                        conn,
+                        &job_id,
+                        &mut events,
+                        event(
+                            &job_id,
+                            JobEventType::ItemFinished,
+                            Some(&record.item_id),
+                            &format!("Health status: {}", record.status.as_str()),
+                            &checked_at,
+                        ),
+                        streaming,
+                        emit_event,
+                    )?;
+                    results.push(record);
+                }
+                Err(message) => {
+                    failed += 1;
+                    push_job_event(
+                        conn,
+                        &job_id,
+                        &mut events,
+                        event(
+                            &job_id,
+                            JobEventType::Error,
+                            Some(&outcome.item_id),
+                            &message,
+                            &now_iso(conn)?,
+                        ),
+                        streaming,
+                        emit_event,
+                    )?;
+                }
+            }
+        }
+
+        if cancelled {
+            break;
         }
     }
 
@@ -500,6 +631,7 @@ where
             failed,
             unknown,
             partial: (failed > 0 && !results.is_empty()) || (cancelled && !results.is_empty()),
+            scheduler,
         },
         job,
         events,
@@ -574,8 +706,9 @@ where
     let mut failed = 0;
     let mut unknown = 0;
     let mut cancelled = false;
+    let scheduler = scheduler_summary(item_ids.len());
 
-    for item_id in &item_ids {
+    for (batch_index, batch) in item_ids.chunks(MAX_BATCH_CONCURRENCY).enumerate() {
         if is_job_cancelled(conn, &job_id)? {
             cancelled = true;
             push_job_event(
@@ -585,8 +718,8 @@ where
                 event(
                     &job_id,
                     JobEventType::Cancelled,
-                    Some(item_id),
-                    "Job cancelled before processing the next item.",
+                    batch.first().map(String::as_str),
+                    "Job cancelled before scheduling the next batch.",
                     &now_iso(conn)?,
                 ),
                 streaming,
@@ -601,57 +734,165 @@ where
             &mut events,
             event(
                 &job_id,
-                JobEventType::ItemStarted,
-                Some(item_id),
-                "Checking cached version metadata.",
+                JobEventType::Progress,
+                None,
+                &format!(
+                    "Scheduled batch {}/{} with {} item(s); max concurrency {}.",
+                    batch_index + 1,
+                    scheduler.scheduled_batches,
+                    batch.len(),
+                    scheduler.max_concurrency
+                ),
                 &now_iso(conn)?,
             ),
             streaming,
             emit_event,
         )?;
 
-        match catalog::get_catalog_item(conn, item_id) {
-            Ok(item) => {
-                let checked_at = now_iso(conn)?;
-                let evaluation = evaluate_version(&item);
-                if evaluation.status == VersionStatus::Unknown {
-                    unknown += 1;
-                }
-                let record =
-                    insert_version_result(conn, &job_id, &item.id, evaluation, &checked_at)?;
+        let mut outcomes: Vec<Option<VersionBatchOutcome>> =
+            (0..batch.len()).map(|_| None).collect();
+        let mut items_to_evaluate = Vec::new();
+
+        for (position, item_id) in batch.iter().enumerate() {
+            if is_job_cancelled(conn, &job_id)? {
+                cancelled = true;
                 push_job_event(
                     conn,
                     &job_id,
                     &mut events,
                     event(
                         &job_id,
-                        JobEventType::ItemFinished,
-                        Some(&item.id),
-                        &format!("Version status: {}", record.status.as_str()),
-                        &checked_at,
-                    ),
-                    streaming,
-                    emit_event,
-                )?;
-                results.push(record);
-            }
-            Err(err) => {
-                failed += 1;
-                push_job_event(
-                    conn,
-                    &job_id,
-                    &mut events,
-                    event(
-                        &job_id,
-                        JobEventType::Error,
+                        JobEventType::Cancelled,
                         Some(item_id),
-                        &err.message,
+                        "Job cancelled before processing the next item.",
                         &now_iso(conn)?,
                     ),
                     streaming,
                     emit_event,
                 )?;
+                break;
             }
+
+            push_job_event(
+                conn,
+                &job_id,
+                &mut events,
+                event(
+                    &job_id,
+                    JobEventType::ItemStarted,
+                    Some(item_id),
+                    "Checking cached version metadata.",
+                    &now_iso(conn)?,
+                ),
+                streaming,
+                emit_event,
+            )?;
+
+            match catalog::get_catalog_item(conn, item_id) {
+                Ok(item) => items_to_evaluate.push((position, item)),
+                Err(err) => {
+                    outcomes[position] = Some(VersionBatchOutcome {
+                        item_id: item_id.clone(),
+                        evaluation: Err(err.message),
+                    });
+                }
+            }
+        }
+
+        if cancelled {
+            break;
+        }
+
+        let mut handles = Vec::new();
+        for (position, item) in items_to_evaluate {
+            handles.push(thread::spawn(move || {
+                let item_id = item.id.clone();
+                let evaluation = evaluate_version(&item);
+                (position, item_id, evaluation)
+            }));
+        }
+
+        for handle in handles {
+            let (position, item_id, evaluation) = handle
+                .join()
+                .map_err(|_| AppError::storage("Version batch worker failed."))?;
+            outcomes[position] = Some(VersionBatchOutcome {
+                item_id,
+                evaluation: Ok(evaluation),
+            });
+        }
+
+        for outcome in outcomes.into_iter().flatten() {
+            if is_job_cancelled(conn, &job_id)? {
+                cancelled = true;
+                push_job_event(
+                    conn,
+                    &job_id,
+                    &mut events,
+                    event(
+                        &job_id,
+                        JobEventType::Cancelled,
+                        Some(&outcome.item_id),
+                        "Job cancelled before saving the next item result.",
+                        &now_iso(conn)?,
+                    ),
+                    streaming,
+                    emit_event,
+                )?;
+                break;
+            }
+
+            match outcome.evaluation {
+                Ok(evaluation) => {
+                    let checked_at = now_iso(conn)?;
+                    if evaluation.status == VersionStatus::Unknown {
+                        unknown += 1;
+                    }
+                    let record = insert_version_result(
+                        conn,
+                        &job_id,
+                        &outcome.item_id,
+                        evaluation,
+                        &checked_at,
+                    )?;
+                    push_job_event(
+                        conn,
+                        &job_id,
+                        &mut events,
+                        event(
+                            &job_id,
+                            JobEventType::ItemFinished,
+                            Some(&record.item_id),
+                            &format!("Version status: {}", record.status.as_str()),
+                            &checked_at,
+                        ),
+                        streaming,
+                        emit_event,
+                    )?;
+                    results.push(record);
+                }
+                Err(message) => {
+                    failed += 1;
+                    push_job_event(
+                        conn,
+                        &job_id,
+                        &mut events,
+                        event(
+                            &job_id,
+                            JobEventType::Error,
+                            Some(&outcome.item_id),
+                            &message,
+                            &now_iso(conn)?,
+                        ),
+                        streaming,
+                        emit_event,
+                    )?;
+                }
+            }
+        }
+
+        if cancelled {
+            break;
         }
     }
 
@@ -710,6 +951,7 @@ where
             failed,
             unknown,
             partial: (failed > 0 && !results.is_empty()) || (cancelled && !results.is_empty()),
+            scheduler,
         },
         job,
         events,
@@ -1430,6 +1672,20 @@ fn job_detail_summary(
         failed,
         unknown,
         partial: job.status == JobStatus::Partial || (failed > 0 && succeeded > 0),
+        scheduler: scheduler_summary(total_items),
+    }
+}
+
+fn scheduler_summary(total_items: usize) -> JobSchedulerSummary {
+    JobSchedulerSummary {
+        max_concurrency: MAX_BATCH_CONCURRENCY,
+        scheduled_batches: if total_items == 0 {
+            0
+        } else {
+            total_items.div_ceil(MAX_BATCH_CONCURRENCY)
+        },
+        scheduled_items: total_items,
+        parallel_evaluation: true,
     }
 }
 
@@ -1627,6 +1883,49 @@ mod tests {
     }
 
     #[test]
+    fn batch_health_check_uses_bounded_scheduler_windows() {
+        let path = storage::test_database_path("jobs-health-bounded-scheduler");
+        let conn = storage::open_database(&path).expect("test database should open");
+        catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+
+        let mut item_ids = Vec::new();
+        for index in 0..7 {
+            let id = format!("batch-skill-{index}");
+            catalog::upsert_catalog_item(
+                &conn,
+                catalog::CatalogItemDraft {
+                    id: id.clone(),
+                    source_id: "local-agent-skills".to_string(),
+                    name: format!("Batch Skill {index}"),
+                    item_type: CatalogItemType::AgentSkill,
+                    summary: "Cached metadata for bounded scheduler test.".to_string(),
+                    metadata: json!({
+                        "capabilities": ["batch"],
+                        "origin": "test"
+                    }),
+                },
+            )
+            .expect("catalog item should save");
+            item_ids.push(id);
+        }
+
+        let state = run_health_checks(&conn, JobItemsRequest { item_ids })
+            .expect("batch health check should run");
+
+        assert_eq!(state.health_results.len(), 7);
+        assert_eq!(state.summary.scheduler.max_concurrency, 5);
+        assert_eq!(state.summary.scheduler.scheduled_batches, 2);
+        assert_eq!(state.summary.scheduler.scheduled_items, 7);
+        assert!(state.summary.scheduler.parallel_evaluation);
+        let progress_events = state
+            .events
+            .iter()
+            .filter(|event| event.event_type == JobEventType::Progress)
+            .count();
+        assert_eq!(progress_events, 2);
+    }
+
+    #[test]
     fn batch_health_check_can_be_cancelled_between_items() {
         let path = storage::test_database_path("jobs-health-running-cancel");
         let conn = storage::open_database(&path).expect("test database should open");
@@ -1661,6 +1960,7 @@ mod tests {
         assert_eq!(state.job.status, JobStatus::Cancelled);
         assert_eq!(state.health_results.len(), 1);
         assert!(state.summary.partial);
+        assert_eq!(state.summary.scheduler.max_concurrency, 5);
         assert!(streamed
             .iter()
             .any(|event| event.event_type == JobEventType::Cancelled));

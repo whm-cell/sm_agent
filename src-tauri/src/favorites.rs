@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::activity;
 use crate::catalog::{self, CatalogItemRecord};
 use crate::error::AppError;
+use crate::jobs::{HealthStatus, VersionStatus};
 use crate::redaction;
 
 const MAX_NOTE_LENGTH: usize = 240;
@@ -19,10 +20,29 @@ const MAX_IMPORT_FAVORITES: usize = 128;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct FavoriteHealthState {
+    pub status: HealthStatus,
+    pub message: String,
+    pub checked_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoriteVersionState {
+    pub status: VersionStatus,
+    pub installed_version: String,
+    pub latest_version: String,
+    pub checked_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct FavoriteRecord {
     pub item: CatalogItemRecord,
     pub note: String,
     pub tags: Vec<String>,
+    pub latest_health: Option<FavoriteHealthState>,
+    pub latest_version: Option<FavoriteVersionState>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -318,9 +338,83 @@ fn favorite_from_raw(conn: &Connection, raw: RawFavoriteRow) -> Result<FavoriteR
         item: catalog::get_catalog_item(conn, &raw.item_id)?,
         note: redaction::redact_for_display(&raw.note),
         tags: tags_from_json(&raw.tags_json)?,
+        latest_health: latest_health_for_item(conn, &raw.item_id)?,
+        latest_version: latest_version_for_item(conn, &raw.item_id)?,
         created_at: raw.created_at,
         updated_at: raw.updated_at,
     })
+}
+
+fn latest_health_for_item(
+    conn: &Connection,
+    item_id: &str,
+) -> Result<Option<FavoriteHealthState>, AppError> {
+    let row = conn
+        .query_row(
+            r#"
+            SELECT status, safe_message, checked_at
+            FROM health_checks
+            WHERE item_id = ?1
+            ORDER BY checked_at DESC, created_at DESC
+            LIMIT 1
+            "#,
+            params![item_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|_| AppError::storage("Favorite health status could not be loaded."))?;
+
+    row.map(|(status, message, checked_at)| {
+        Ok(FavoriteHealthState {
+            status: HealthStatus::from_db(&status)?,
+            message: redaction::redact_for_display(&message),
+            checked_at,
+        })
+    })
+    .transpose()
+}
+
+fn latest_version_for_item(
+    conn: &Connection,
+    item_id: &str,
+) -> Result<Option<FavoriteVersionState>, AppError> {
+    let row = conn
+        .query_row(
+            r#"
+            SELECT status, installed_version, latest_version, checked_at
+            FROM version_checks
+            WHERE item_id = ?1
+            ORDER BY checked_at DESC, created_at DESC
+            LIMIT 1
+            "#,
+            params![item_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|_| AppError::storage("Favorite version status could not be loaded."))?;
+
+    row.map(|(status, installed_version, latest_version, checked_at)| {
+        Ok(FavoriteVersionState {
+            status: VersionStatus::from_db(&status)?,
+            installed_version: redaction::redact_for_display(&installed_version),
+            latest_version: redaction::redact_for_display(&latest_version),
+            checked_at,
+        })
+    })
+    .transpose()
 }
 
 fn tags_from_json(tags_json: &str) -> Result<Vec<String>, AppError> {
@@ -423,17 +517,25 @@ fn to_state(favorites: Vec<FavoriteRecord>) -> FavoritesState {
 }
 
 fn requirement_ids() -> Vec<String> {
-    vec!["REQ-002".to_string(), "REQ-004".to_string()]
+    vec![
+        "REQ-002".to_string(),
+        "REQ-004".to_string(),
+        "REQ-005".to_string(),
+    ]
 }
 
 fn workstream_ids() -> Vec<String> {
-    vec!["WS-02".to_string(), "WS-04".to_string()]
+    vec![
+        "WS-02".to_string(),
+        "WS-04".to_string(),
+        "WS-05".to_string(),
+    ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{catalog, storage};
+    use crate::{catalog, jobs, storage};
 
     #[test]
     fn favorite_can_be_saved_updated_deleted() {
@@ -520,6 +622,56 @@ mod tests {
 
         assert_eq!(favorite.note, "Review during weekly source audit");
         assert_eq!(favorite.tags, vec!["audit", "local-first"]);
+    }
+
+    #[test]
+    fn favorites_include_latest_health_and_version_status() {
+        let path = storage::test_database_path("favorites-health-version-status");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+        let item_id = catalog_state.items[0].id.clone();
+
+        upsert_favorite(
+            &conn,
+            FavoriteUpsertRequest {
+                item_id: item_id.clone(),
+                note: Some("Watch health".to_string()),
+                tags: Some(vec!["ops".to_string()]),
+            },
+        )
+        .expect("favorite should save");
+        jobs::run_health_check(
+            &conn,
+            jobs::JobItemRequest {
+                item_id: item_id.clone(),
+            },
+        )
+        .expect("health check should run");
+        jobs::run_version_check(
+            &conn,
+            jobs::JobItemRequest {
+                item_id: item_id.clone(),
+            },
+        )
+        .expect("version check should run");
+
+        let state = list_favorites(&conn).expect("favorites should load");
+        let favorite = state
+            .favorites
+            .iter()
+            .find(|favorite| favorite.item.id == item_id)
+            .expect("favorite should exist");
+
+        assert_eq!(state.requirement_ids, vec!["REQ-002", "REQ-004", "REQ-005"]);
+        assert_eq!(state.workstream_ids, vec!["WS-02", "WS-04", "WS-05"]);
+        assert_eq!(
+            favorite.latest_health.as_ref().map(|state| &state.status),
+            Some(&HealthStatus::Ok)
+        );
+        assert_eq!(
+            favorite.latest_version.as_ref().map(|state| &state.status),
+            Some(&VersionStatus::Unknown)
+        );
     }
 
     #[test]

@@ -44,6 +44,8 @@ const commandGroups = [
   'settings_*'
 ];
 
+const MAX_PREVIEW_BATCH_CONCURRENCY = 5;
+
 let browserPreviewSettings: SettingsState = defaultBrowserPreviewSettings();
 let browserPreviewSources: SourcesState = defaultBrowserPreviewSources([]);
 let browserPreviewCatalog: CatalogState = defaultBrowserPreviewCatalog([]);
@@ -374,6 +376,8 @@ export async function favoritesList(): Promise<CommandResponse<FavoritesState>> 
   if (hasTauriIpc()) {
     return invoke<CommandResponse<FavoritesState>>('favorites_list');
   }
+
+  browserPreviewFavorites = defaultBrowserPreviewFavorites(browserPreviewFavorites.favorites);
 
   return {
     ok: true,
@@ -761,15 +765,48 @@ function defaultBrowserCatalogItems(): CatalogState['items'] {
 }
 
 function defaultBrowserPreviewFavorites(favorites: FavoritesState['favorites']): FavoritesState {
+  const hydrated = favorites.map((favorite) => ({
+    ...favorite,
+    latestHealth: latestPreviewHealth(favorite.item.id),
+    latestVersion: latestPreviewVersion(favorite.item.id)
+  }));
+
   return {
-    requirementIds: ['REQ-002'],
-    workstreamIds: ['WS-02'],
-    favorites,
+    requirementIds: ['REQ-002', 'REQ-004', 'REQ-005'],
+    workstreamIds: ['WS-02', 'WS-04', 'WS-05'],
+    favorites: hydrated,
     summary: {
-      total: favorites.length,
-      tagged: favorites.filter((favorite) => favorite.tags.length > 0).length
+      total: hydrated.length,
+      tagged: hydrated.filter((favorite) => favorite.tags.length > 0).length
     }
   };
+}
+
+function latestPreviewHealth(itemId: string): FavoritesState['favorites'][number]['latestHealth'] {
+  const result = [...browserPreviewHealthResults]
+    .reverse()
+    .find((healthResult) => healthResult.itemId === itemId);
+  return result
+    ? {
+        status: result.status,
+        message: result.message,
+        checkedAt: result.checkedAt
+      }
+    : undefined;
+}
+
+function latestPreviewVersion(itemId: string): FavoritesState['favorites'][number]['latestVersion'] {
+  const result = [...browserPreviewVersionResults]
+    .reverse()
+    .find((versionResult) => versionResult.itemId === itemId);
+  return result
+    ? {
+        status: result.status,
+        installedVersion: result.installedVersion,
+        latestVersion: result.latestVersion,
+        checkedAt: result.checkedAt
+      }
+    : undefined;
 }
 
 function browserPreviewDashboardSummary(): DashboardSummary {
@@ -904,6 +941,8 @@ function browserPreviewDashboardSummary(): DashboardSummary {
 function runPreviewHealthJob(itemIds: string[]): JobRunState {
   const jobId = `browser-preview-health-${Date.now()}`;
   const startedAt = new Date().toISOString();
+  const uniqueItemIds = uniqueIds(itemIds);
+  const batches = batchWindows(uniqueItemIds);
   const events: JobRunState['events'] = [
     {
       jobId,
@@ -916,46 +955,55 @@ function runPreviewHealthJob(itemIds: string[]): JobRunState {
   let failed = 0;
   let unknown = 0;
 
-  for (const itemId of uniqueIds(itemIds)) {
-    const item = browserPreviewCatalog.items.find((entry) => entry.id === itemId);
+  for (const [batchIndex, batch] of batches.entries()) {
     events.push({
       jobId,
-      eventType: 'itemStarted',
-      itemId,
-      message: 'Checking cached health metadata.',
+      eventType: 'progress',
+      message: `Scheduled batch ${batchIndex + 1}/${batches.length} with ${batch.length} item(s); max concurrency ${MAX_PREVIEW_BATCH_CONCURRENCY}.`,
       timestamp: new Date().toISOString()
     });
 
-    if (!item) {
-      failed += 1;
+    for (const itemId of batch) {
+      const item = browserPreviewCatalog.items.find((entry) => entry.id === itemId);
       events.push({
         jobId,
-        eventType: 'error',
+        eventType: 'itemStarted',
         itemId,
-        message: 'Catalog item was not found.',
+        message: 'Checking cached health metadata.',
         timestamp: new Date().toISOString()
       });
-      continue;
-    }
 
-    const status = item.metadata.capabilities.length > 0 || item.itemType === 'agentSkill' ? 'ok' : 'unknown';
-    if (status === 'unknown') unknown += 1;
-    const checkedAt = new Date().toISOString();
-    const result: HealthCheckRecord = {
-      id: `browser-preview-health-result-${Date.now()}-${results.length}`,
-      itemId: item.id,
-      status,
-      message: 'Cached metadata is present; no external execution was performed.',
-      checkedAt
-    };
-    results.push(result);
-    events.push({
-      jobId,
-      eventType: 'itemFinished',
-      itemId: item.id,
-      message: `Health status: ${status}`,
-      timestamp: checkedAt
-    });
+      if (!item) {
+        failed += 1;
+        events.push({
+          jobId,
+          eventType: 'error',
+          itemId,
+          message: 'Catalog item was not found.',
+          timestamp: new Date().toISOString()
+        });
+        continue;
+      }
+
+      const status = item.metadata.capabilities.length > 0 || item.itemType === 'agentSkill' ? 'ok' : 'unknown';
+      if (status === 'unknown') unknown += 1;
+      const checkedAt = new Date().toISOString();
+      const result: HealthCheckRecord = {
+        id: `browser-preview-health-result-${Date.now()}-${results.length}`,
+        itemId: item.id,
+        status,
+        message: 'Cached metadata is present; no external execution was performed.',
+        checkedAt
+      };
+      results.push(result);
+      events.push({
+        jobId,
+        eventType: 'itemFinished',
+        itemId: item.id,
+        message: `Health status: ${status}`,
+        timestamp: checkedAt
+      });
+    }
   }
 
   browserPreviewHealthResults = [...browserPreviewHealthResults, ...results];
@@ -966,7 +1014,7 @@ function runPreviewHealthJob(itemIds: string[]): JobRunState {
     timestamp: new Date().toISOString()
   });
 
-  const state = previewJobRunState(jobId, 'healthCheck', itemIds, events, results, [], failed, unknown);
+  const state = previewJobRunState(jobId, 'healthCheck', uniqueItemIds, events, results, [], failed, unknown);
   browserPreviewJobRuns = [...browserPreviewJobRuns, state].slice(-50);
   recordPreviewActivity('health_check_finished', 'Health check job finished.', jobId);
 
@@ -976,6 +1024,8 @@ function runPreviewHealthJob(itemIds: string[]): JobRunState {
 function runPreviewVersionJob(itemIds: string[]): JobRunState {
   const jobId = `browser-preview-version-${Date.now()}`;
   const startedAt = new Date().toISOString();
+  const uniqueItemIds = uniqueIds(itemIds);
+  const batches = batchWindows(uniqueItemIds);
   const events: JobRunState['events'] = [
     {
       jobId,
@@ -988,54 +1038,63 @@ function runPreviewVersionJob(itemIds: string[]): JobRunState {
   let failed = 0;
   let unknown = 0;
 
-  for (const itemId of uniqueIds(itemIds)) {
-    const item = browserPreviewCatalog.items.find((entry) => entry.id === itemId);
+  for (const [batchIndex, batch] of batches.entries()) {
     events.push({
       jobId,
-      eventType: 'itemStarted',
-      itemId,
-      message: 'Checking cached version metadata.',
+      eventType: 'progress',
+      message: `Scheduled batch ${batchIndex + 1}/${batches.length} with ${batch.length} item(s); max concurrency ${MAX_PREVIEW_BATCH_CONCURRENCY}.`,
       timestamp: new Date().toISOString()
     });
 
-    if (!item) {
-      failed += 1;
+    for (const itemId of batch) {
+      const item = browserPreviewCatalog.items.find((entry) => entry.id === itemId);
       events.push({
         jobId,
-        eventType: 'error',
+        eventType: 'itemStarted',
         itemId,
-        message: 'Catalog item was not found.',
+        message: 'Checking cached version metadata.',
         timestamp: new Date().toISOString()
       });
-      continue;
-    }
 
-    const installedVersion = metadataFact(item, 'Version') ?? '';
-    const latestVersion = metadataFact(item, 'Latest release') ?? '';
-    const status =
-      installedVersion.length === 0 || latestVersion.length === 0
-        ? 'unknown'
-        : normalizeVersion(installedVersion) === normalizeVersion(latestVersion)
-          ? 'current'
-          : 'outdated';
-    if (status === 'unknown') unknown += 1;
-    const checkedAt = new Date().toISOString();
-    const result: VersionCheckRecord = {
-      id: `browser-preview-version-result-${Date.now()}-${results.length}`,
-      itemId: item.id,
-      status,
-      installedVersion,
-      latestVersion,
-      checkedAt
-    };
-    results.push(result);
-    events.push({
-      jobId,
-      eventType: 'itemFinished',
-      itemId: item.id,
-      message: `Version status: ${status}`,
-      timestamp: checkedAt
-    });
+      if (!item) {
+        failed += 1;
+        events.push({
+          jobId,
+          eventType: 'error',
+          itemId,
+          message: 'Catalog item was not found.',
+          timestamp: new Date().toISOString()
+        });
+        continue;
+      }
+
+      const installedVersion = metadataFact(item, 'Version') ?? '';
+      const latestVersion = metadataFact(item, 'Latest release') ?? '';
+      const status =
+        installedVersion.length === 0 || latestVersion.length === 0
+          ? 'unknown'
+          : normalizeVersion(installedVersion) === normalizeVersion(latestVersion)
+            ? 'current'
+            : 'outdated';
+      if (status === 'unknown') unknown += 1;
+      const checkedAt = new Date().toISOString();
+      const result: VersionCheckRecord = {
+        id: `browser-preview-version-result-${Date.now()}-${results.length}`,
+        itemId: item.id,
+        status,
+        installedVersion,
+        latestVersion,
+        checkedAt
+      };
+      results.push(result);
+      events.push({
+        jobId,
+        eventType: 'itemFinished',
+        itemId: item.id,
+        message: `Version status: ${status}`,
+        timestamp: checkedAt
+      });
+    }
   }
 
   browserPreviewVersionResults = [...browserPreviewVersionResults, ...results];
@@ -1046,7 +1105,7 @@ function runPreviewVersionJob(itemIds: string[]): JobRunState {
     timestamp: new Date().toISOString()
   });
 
-  const state = previewJobRunState(jobId, 'versionCheck', itemIds, events, [], results, failed, unknown);
+  const state = previewJobRunState(jobId, 'versionCheck', uniqueItemIds, events, [], results, failed, unknown);
   browserPreviewJobRuns = [...browserPreviewJobRuns, state].slice(-50);
   recordPreviewActivity('version_check_finished', 'Version check job finished.', jobId);
 
@@ -1085,8 +1144,26 @@ function previewJobRunState(
       succeeded,
       failed,
       unknown,
-      partial: failed > 0 && succeeded > 0
+      partial: failed > 0 && succeeded > 0,
+      scheduler: previewSchedulerSummary(uniqueItemIds.length)
     }
+  };
+}
+
+function batchWindows(itemIds: string[]): string[][] {
+  const windows: string[][] = [];
+  for (let index = 0; index < itemIds.length; index += MAX_PREVIEW_BATCH_CONCURRENCY) {
+    windows.push(itemIds.slice(index, index + MAX_PREVIEW_BATCH_CONCURRENCY));
+  }
+  return windows;
+}
+
+function previewSchedulerSummary(totalItems: number): JobRunState['summary']['scheduler'] {
+  return {
+    maxConcurrency: MAX_PREVIEW_BATCH_CONCURRENCY,
+    scheduledBatches: totalItems === 0 ? 0 : Math.ceil(totalItems / MAX_PREVIEW_BATCH_CONCURRENCY),
+    scheduledItems: totalItems,
+    parallelEvaluation: false
   };
 }
 

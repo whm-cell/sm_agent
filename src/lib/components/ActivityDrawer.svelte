@@ -74,6 +74,14 @@
             <dt>Streaming</dt>
             <dd>{activityStore.selectedJob.transcript.streaming}</dd>
           </div>
+          <div>
+            <dt>Concurrency</dt>
+            <dd>{activityStore.selectedJob.summary.scheduler.maxConcurrency}</dd>
+          </div>
+          <div>
+            <dt>Batches</dt>
+            <dd>{activityStore.selectedJob.summary.scheduler.scheduledBatches}</dd>
+          </div>
         </dl>
 
         <div class="detail-events">

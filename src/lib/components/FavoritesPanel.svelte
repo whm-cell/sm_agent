@@ -14,7 +14,18 @@
     setFavoriteDraft,
     setFavoritesImportPayload
   } from '$lib/stores/favorites.svelte';
-  import type { CatalogItemRecord } from '$lib/types/ipc';
+  import type { CatalogItemRecord, FavoriteRecord, HealthStatus, VersionStatus } from '$lib/types/ipc';
+
+  type HealthFilter = 'all' | 'none' | HealthStatus;
+  type VersionFilter = 'all' | 'none' | VersionStatus;
+
+  let healthFilter = $state<HealthFilter>('all');
+  let versionFilter = $state<VersionFilter>('all');
+
+  const savedFavorites = $derived(favoritesStore.favorites?.favorites ?? []);
+  const visibleFavorites = $derived(savedFavorites.filter(matchesStatusFilters));
+  const healthLinkedCount = $derived(savedFavorites.filter((favorite) => favorite.latestHealth).length);
+  const versionLinkedCount = $derived(savedFavorites.filter((favorite) => favorite.latestVersion).length);
 
   $effect(() => {
     void loadFavoritesWorkspace();
@@ -26,6 +37,26 @@
 
   function draftTags(item: CatalogItemRecord): string {
     return favoriteDraftForItem(item.id).tagsText;
+  }
+
+  function matchesStatusFilters(favorite: FavoriteRecord): boolean {
+    const healthMatches =
+      healthFilter === 'all' ||
+      (healthFilter === 'none' && !favorite.latestHealth) ||
+      favorite.latestHealth?.status === healthFilter;
+    const versionMatches =
+      versionFilter === 'all' ||
+      (versionFilter === 'none' && !favorite.latestVersion) ||
+      favorite.latestVersion?.status === versionFilter;
+    return healthMatches && versionMatches;
+  }
+
+  function healthLabel(favorite: FavoriteRecord): string {
+    return favorite.latestHealth?.status ?? 'not checked';
+  }
+
+  function versionLabel(favorite: FavoriteRecord): string {
+    return favorite.latestVersion?.status ?? 'not checked';
   }
 </script>
 
@@ -65,8 +96,12 @@
         <strong>{favoritesStore.favorites.summary.tagged}</strong>
       </article>
       <article>
-        <span>Workstream</span>
-        <strong>{favoritesStore.favorites.workstreamIds.join(', ')}</strong>
+        <span>Health linked</span>
+        <strong>{healthLinkedCount}/{favoritesStore.favorites.summary.total}</strong>
+      </article>
+      <article>
+        <span>Version linked</span>
+        <strong>{versionLinkedCount}/{favoritesStore.favorites.summary.total}</strong>
       </article>
     </section>
 
@@ -137,11 +172,36 @@
         <Save size={16} aria-hidden="true" />
         <h3>Saved Favorites</h3>
       </div>
+      <div class="status-filters" aria-label="Favorite status filters">
+        <label>
+          <span>Health</span>
+          <select bind:value={healthFilter}>
+            <option value="all">All</option>
+            <option value="ok">OK</option>
+            <option value="broken">Broken</option>
+            <option value="authRequired">Auth required</option>
+            <option value="unknown">Unknown</option>
+            <option value="none">Not checked</option>
+          </select>
+        </label>
+        <label>
+          <span>Version</span>
+          <select bind:value={versionFilter}>
+            <option value="all">All</option>
+            <option value="current">Current</option>
+            <option value="outdated">Outdated</option>
+            <option value="unknown">Unknown</option>
+            <option value="none">Not checked</option>
+          </select>
+        </label>
+      </div>
       {#if favoritesStore.favorites.favorites.length === 0}
         <div class="empty-inline">No favorites saved.</div>
+      {:else if visibleFavorites.length === 0}
+        <div class="empty-inline">No favorites match the selected status.</div>
       {:else}
         <div class="saved-favorites">
-          {#each favoritesStore.favorites.favorites as favorite (favorite.item.id)}
+          {#each visibleFavorites as favorite (favorite.item.id)}
             <article class="saved-row">
               <div class="item-main">
                 <div class="title-row">
@@ -153,6 +213,25 @@
                   <code>{favorite.item.itemType}</code>
                   <span>{favorite.item.sourceLabel}</span>
                   <span>Updated {new Date(favorite.updatedAt).toLocaleString()}</span>
+                </div>
+                <div class="status-row">
+                  <span
+                    class="status-chip"
+                    class:ok={favorite.latestHealth?.status === 'ok'}
+                    class:warning={favorite.latestHealth?.status === 'authRequired'}
+                    class:danger={favorite.latestHealth?.status === 'broken'}
+                    class:unknown={!favorite.latestHealth || favorite.latestHealth.status === 'unknown'}
+                  >
+                    Health {healthLabel(favorite)}
+                  </span>
+                  <span
+                    class="status-chip"
+                    class:ok={favorite.latestVersion?.status === 'current'}
+                    class:warning={favorite.latestVersion?.status === 'outdated'}
+                    class:unknown={!favorite.latestVersion || favorite.latestVersion.status === 'unknown'}
+                  >
+                    Version {versionLabel(favorite)}
+                  </span>
                 </div>
               </div>
 
@@ -259,6 +338,7 @@
   .title-row,
   .row-actions,
   .meta-row,
+  .status-row,
   .panel-title {
     display: flex;
     align-items: center;
@@ -298,6 +378,7 @@
   .panel-heading p,
   .item-main p,
   .meta-row,
+  .status-row,
   .empty-row,
   .empty-inline {
     color: var(--color-muted);
@@ -306,7 +387,7 @@
 
   .summary-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(120px, 1fr));
+    grid-template-columns: repeat(5, minmax(120px, 1fr));
     gap: 12px;
   }
 
@@ -376,6 +457,7 @@
   }
 
   input,
+  select,
   textarea {
     min-height: 34px;
     min-width: 0;
@@ -385,6 +467,10 @@
     background: #ffffff;
     color: var(--color-text);
     font: inherit;
+  }
+
+  select {
+    cursor: pointer;
   }
 
   textarea {
@@ -427,6 +513,46 @@
     display: grid;
     gap: 12px;
     padding: 16px;
+  }
+
+  .status-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(160px, 1fr));
+    gap: 10px;
+  }
+
+  .status-row {
+    flex-wrap: wrap;
+  }
+
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: #f6f8fa;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  .status-chip.ok {
+    border-color: rgba(26, 127, 55, 0.32);
+    background: rgba(26, 127, 55, 0.08);
+    color: var(--color-success);
+  }
+
+  .status-chip.warning {
+    border-color: rgba(154, 103, 0, 0.32);
+    background: rgba(154, 103, 0, 0.08);
+    color: var(--color-warning);
+  }
+
+  .status-chip.danger {
+    border-color: rgba(207, 34, 46, 0.3);
+    background: rgba(207, 34, 46, 0.08);
+    color: var(--color-danger);
   }
 
   .transfer-panel {
