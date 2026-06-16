@@ -388,6 +388,11 @@ export type JobCancelRequest = {
   jobId: string;
 };
 
+export type JobHistoryRequest = {
+  itemId: string;
+  limit?: number;
+};
+
 export type ActivityGetRequest = {
   jobId: string;
 };
@@ -464,6 +469,15 @@ export type JobCancelState = {
   workstreamIds: string[];
   job: JobRecord;
   event: JobEventRecord;
+};
+
+export type JobHistoryState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  itemId: string;
+  limit: number;
+  healthResults: HealthCheckRecord[];
+  versionResults: VersionCheckRecord[];
 };
 
 export type JobTranscriptSummary = {

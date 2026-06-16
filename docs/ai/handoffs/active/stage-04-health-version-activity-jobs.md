@@ -2,7 +2,7 @@
 
 更新时间：2026-06-16
 阶段：STAGE-04
-任务：local-health-version-job-slice + activity-job-detail-slice + streaming-cancel-slice + bounded-scheduler-slice + favorites-status-linkage-slice
+任务：local-health-version-job-slice + activity-job-detail-slice + streaming-cancel-slice + bounded-scheduler-slice + favorites-status-linkage-slice + item-history-slice
 状态：进行中
 
 ## 需求与工作流标识
@@ -29,6 +29,7 @@
 - 已新增 bounded batch scheduler；批量 health/version 每批最多调度 5 个 item，发出 progress event，纯 cached metadata evaluation 可并行，SQLite/result/event 写入保持主路径串行。
 - Frontend `JobRunSummary`、browser preview、Health Last Job 和 Activity job detail 已显示 scheduler 摘要。
 - `favorites_list` 已拼接每个 favorite 的 latest local health/version 结果快照；Favorites saved list 已显示 linked counts、status chips，并支持按 health/version 状态过滤。
+- 已新增 `jobs_history` read-only command；Health & Versions 面板可按 catalog item 展示最近 health/version result history。
 
 ## 修改文件
 
@@ -60,6 +61,7 @@
 - `jobs_cancel` 不终止进程或线程；它标记 running job row，batch 在下一个 item 边界读取 cancellation token 并返回 `cancelled`。
 - Bounded scheduler 只并行处理已加载的 catalog DTO 和 fake/local evaluation；不把 SQLite connection、MCP initialize、network fetch 或 external process 放进 worker。
 - Favorites status linkage 只读取本地 `health_checks` / `version_checks` 最新行；不重新运行 job、不读取外部 release/tag、不改变 Favorites JSON import/export payload。
+- `jobs_history` 只读取本地 `health_checks` / `version_checks` 最近 rows；limit 默认 10、最大 25，不触发 job execution、network fetch、MCP initialize 或 release/tag 读取。
 
 ## 行为护栏摘要
 
@@ -83,11 +85,10 @@
 
 ## 尚未尝试但建议的路线
 
-- 后续可补 richer Health & Versions history，展示单项历史趋势和更多 result detail，但仍保持 cached metadata/no execution 边界。
+- 后续可在 STAGE-04 收口后决定是否把 history 扩展为趋势图或更细的 result detail；当前 slice 只做 bounded list。
 
 ## 当前未完成项
 
-- Richer Health & Versions history。
 - STAGE-04 收口 review。
 
 ## 已知风险与注意事项
@@ -98,12 +99,12 @@
 
 ## Next Best Work Review
 
-- Completed：`REQ-005 / WS-05 / STAGE-04` first local health/version job slice、`activity_get(job_id)` detail slice、streaming/cancel slice、bounded scheduler slice 和 Favorites status linkage slice，包含 typed commands、structured event transcript、SQLite result persistence、Activity safe log、Dashboard rollup、Health & Versions UI、Activity job detail UI、Tauri event stream、item-boundary cancellation、max-concurrency 5 scheduler summary，以及 Favorites latest health/version snapshot filters。
+- Completed：`REQ-005 / WS-05 / STAGE-04` first local health/version job slice、`activity_get(job_id)` detail slice、streaming/cancel slice、bounded scheduler slice、Favorites status linkage slice 和 item history slice，包含 typed commands、structured event transcript、SQLite result persistence、Activity safe log、Dashboard rollup、Health & Versions UI、Activity job detail UI、Tauri event stream、item-boundary cancellation、max-concurrency 5 scheduler summary、Favorites latest health/version snapshot filters，以及 `jobs_history` read-only item history。
 - New evidence：`jobs::tests`、full Rust tests、Svelte check/build、Tauri debug no-bundle build 和 Playwright smoke 已覆盖 bounded scheduler windows、scheduler summary、existing cancellation/detail path、frontend DTO/UI compatibility、Last Job/Activity detail scheduler display 和 1280px/390px responsive overflow。
 - Decision：continue。
-- Next：补 richer Health & Versions history 或进入 STAGE-04 收口 review。
+- Next：进入 STAGE-04 收口 review。
 - Truth surfaces updated：`working-context`、`status`、`handoff`、backend API contract、verification matrix、traceability matrix、requirements index、`docs/ai/index.md`。
 
 ## 下一位 Agent 的第一步动作
 
-继续 `REQ-005 / WS-05 / STAGE-04`：优先补 richer Health & Versions history 或做 STAGE-04 收口 review，保持 cached metadata/no execution 边界。
+继续 `REQ-005 / WS-05 / STAGE-04`：做 STAGE-04 收口 review，保持 cached metadata/no execution 边界。

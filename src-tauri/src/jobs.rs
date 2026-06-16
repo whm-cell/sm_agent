@@ -14,6 +14,8 @@ use crate::types::{DashboardHealthCacheSummary, DashboardVersionCacheSummary};
 
 const MAX_JOB_ITEMS: usize = 50;
 const MAX_BATCH_CONCURRENCY: usize = 5;
+const DEFAULT_HISTORY_LIMIT: usize = 10;
+const MAX_HISTORY_LIMIT: usize = 25;
 pub const JOB_EVENT_NAME: &str = "mcp-job-event";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -164,6 +166,13 @@ pub struct JobCancelRequest {
     pub job_id: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JobHistoryRequest {
+    pub item_id: String,
+    pub limit: Option<usize>,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct JobRecord {
@@ -254,6 +263,17 @@ pub struct JobCancelState {
     pub workstream_ids: Vec<String>,
     pub job: JobRecord,
     pub event: JobEventRecord,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JobHistoryState {
+    pub requirement_ids: Vec<String>,
+    pub workstream_ids: Vec<String>,
+    pub item_id: String,
+    pub limit: usize,
+    pub health_results: Vec<HealthCheckRecord>,
+    pub version_results: Vec<VersionCheckRecord>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -1012,6 +1032,25 @@ pub fn cancel_job(
     })
 }
 
+pub fn get_job_history(
+    conn: &Connection,
+    request: JobHistoryRequest,
+) -> Result<JobHistoryState, AppError> {
+    let item_id = validate_item_id(&request.item_id)?;
+    let limit = validate_history_limit(request.limit)?;
+    let health_results = get_health_results_for_item(conn, &item_id, limit)?;
+    let version_results = get_version_results_for_item(conn, &item_id, limit)?;
+
+    Ok(JobHistoryState {
+        requirement_ids: requirement_ids(),
+        workstream_ids: workstream_ids(),
+        item_id,
+        limit,
+        health_results,
+        version_results,
+    })
+}
+
 pub fn get_job_detail(conn: &Connection, job_id: &str) -> Result<JobDetailState, AppError> {
     let job_id = validate_job_id(job_id)?;
     let job = get_job(conn, &job_id)?;
@@ -1131,6 +1170,98 @@ pub fn dashboard_version_summary(
     }
 
     Ok(summary)
+}
+
+fn get_health_results_for_item(
+    conn: &Connection,
+    item_id: &str,
+    limit: usize,
+) -> Result<Vec<HealthCheckRecord>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            r#"
+            SELECT id, item_id, status, safe_message, checked_at
+            FROM health_checks
+            WHERE item_id = ?1
+            ORDER BY checked_at DESC, created_at DESC
+            LIMIT ?2
+            "#,
+        )
+        .map_err(|_| AppError::storage("Health check history could not be loaded."))?;
+
+    let rows = stmt
+        .query_map(params![item_id, limit as i64], |row| {
+            Ok(RawHealthCheckRecord {
+                id: row.get(0)?,
+                item_id: row.get(1)?,
+                status: row.get(2)?,
+                message: row.get(3)?,
+                checked_at: row.get(4)?,
+            })
+        })
+        .map_err(|_| AppError::storage("Health check history could not be loaded."))?;
+
+    let mut results = Vec::new();
+    for row in rows {
+        let raw =
+            row.map_err(|_| AppError::storage("Health check history row could not be read."))?;
+        results.push(HealthCheckRecord {
+            status: HealthStatus::from_db(&raw.status)?,
+            id: raw.id,
+            item_id: raw.item_id,
+            message: redaction::redact_for_display(&raw.message),
+            checked_at: raw.checked_at,
+        });
+    }
+
+    Ok(results)
+}
+
+fn get_version_results_for_item(
+    conn: &Connection,
+    item_id: &str,
+    limit: usize,
+) -> Result<Vec<VersionCheckRecord>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            r#"
+            SELECT id, item_id, status, installed_version, latest_version, checked_at
+            FROM version_checks
+            WHERE item_id = ?1
+            ORDER BY checked_at DESC, created_at DESC
+            LIMIT ?2
+            "#,
+        )
+        .map_err(|_| AppError::storage("Version check history could not be loaded."))?;
+
+    let rows = stmt
+        .query_map(params![item_id, limit as i64], |row| {
+            Ok(RawVersionCheckRecord {
+                id: row.get(0)?,
+                item_id: row.get(1)?,
+                status: row.get(2)?,
+                installed_version: row.get(3)?,
+                latest_version: row.get(4)?,
+                checked_at: row.get(5)?,
+            })
+        })
+        .map_err(|_| AppError::storage("Version check history could not be loaded."))?;
+
+    let mut results = Vec::new();
+    for row in rows {
+        let raw =
+            row.map_err(|_| AppError::storage("Version check history row could not be read."))?;
+        results.push(VersionCheckRecord {
+            status: VersionStatus::from_db(&raw.status)?,
+            id: raw.id,
+            item_id: raw.item_id,
+            installed_version: redaction::redact_for_display(&raw.installed_version),
+            latest_version: redaction::redact_for_display(&raw.latest_version),
+            checked_at: raw.checked_at,
+        });
+    }
+
+    Ok(results)
 }
 
 fn get_health_results_for_job(
@@ -1718,6 +1849,14 @@ fn validate_job_item_ids(item_ids: Vec<String>) -> Result<Vec<String>, AppError>
     Ok(valid)
 }
 
+fn validate_history_limit(limit: Option<usize>) -> Result<usize, AppError> {
+    let limit = limit.unwrap_or(DEFAULT_HISTORY_LIMIT);
+    if limit == 0 || limit > MAX_HISTORY_LIMIT {
+        return Err(AppError::validation("History limit is invalid."));
+    }
+    Ok(limit)
+}
+
 fn validate_item_id(item_id: &str) -> Result<String, AppError> {
     let item_id = item_id.trim();
     if item_id.is_empty()
@@ -1854,6 +1993,80 @@ mod tests {
         assert_eq!(state.version_results[0].status, VersionStatus::Outdated);
         assert_eq!(state.version_results[0].installed_version, "1.0.0");
         assert_eq!(state.version_results[0].latest_version, "1.1.0");
+    }
+
+    #[test]
+    fn job_history_lists_latest_local_results_for_item() {
+        let path = storage::test_database_path("jobs-history");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+        let item_id = catalog_state.items[0].id.clone();
+
+        run_health_check(
+            &conn,
+            JobItemRequest {
+                item_id: item_id.clone(),
+            },
+        )
+        .expect("first health check should run");
+        run_health_check(
+            &conn,
+            JobItemRequest {
+                item_id: item_id.clone(),
+            },
+        )
+        .expect("second health check should run");
+        run_version_check(
+            &conn,
+            JobItemRequest {
+                item_id: item_id.clone(),
+            },
+        )
+        .expect("version check should run");
+
+        let state = get_job_history(
+            &conn,
+            JobHistoryRequest {
+                item_id: item_id.clone(),
+                limit: Some(2),
+            },
+        )
+        .expect("history should load");
+
+        assert_eq!(state.requirement_ids, vec!["REQ-005"]);
+        assert_eq!(state.workstream_ids, vec!["WS-05"]);
+        assert_eq!(state.item_id, item_id);
+        assert_eq!(state.limit, 2);
+        assert_eq!(state.health_results.len(), 2);
+        assert_eq!(state.version_results.len(), 1);
+        assert!(state
+            .health_results
+            .iter()
+            .all(|result| result.status == HealthStatus::Ok));
+        assert_eq!(state.version_results[0].status, VersionStatus::Unknown);
+    }
+
+    #[test]
+    fn job_history_validates_item_id_and_limit() {
+        let path = storage::test_database_path("jobs-history-validation");
+        let conn = storage::open_database(&path).expect("test database should open");
+
+        assert!(get_job_history(
+            &conn,
+            JobHistoryRequest {
+                item_id: "../secret".to_string(),
+                limit: Some(10),
+            },
+        )
+        .is_err());
+        assert!(get_job_history(
+            &conn,
+            JobHistoryRequest {
+                item_id: "sample-mcp-filesystem".to_string(),
+                limit: Some(MAX_HISTORY_LIMIT + 1),
+            },
+        )
+        .is_err());
     }
 
     #[test]

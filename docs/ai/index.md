@@ -2,7 +2,7 @@
 
 更新时间：2026-06-16
 当前阶段：STAGE-04 Health, Version, and Activity Jobs
-当前判断：`REQ-004 / WS-04 / STAGE-03` 已完成；`REQ-005 / WS-05 / STAGE-04` 已启动，已完成 JobRunner typed event transcript、fake/local health/version adapter、Activity 写入、Health & Versions UI、Dashboard rollup、`activity_get(job_id)` detail、Tauri `mcp-job-event` stream、item-boundary running cancellation、bounded batch scheduler 和 Favorites latest health/version 状态联动。下一步补 richer Health & Versions history 或做 STAGE-04 收口 review。
+当前判断：`REQ-004 / WS-04 / STAGE-03` 已完成；`REQ-005 / WS-05 / STAGE-04` 已启动，已完成 JobRunner typed event transcript、fake/local health/version adapter、Activity 写入、Health & Versions UI、Dashboard rollup、`activity_get(job_id)` detail、Tauri `mcp-job-event` stream、item-boundary running cancellation、bounded batch scheduler、Favorites latest health/version 状态联动和 read-only item history。下一步做 STAGE-04 收口 review。
 
 ## 入口说明
 

@@ -2,6 +2,7 @@
   import {
     Activity,
     HeartPulse,
+    History,
     ListTree,
     PlayCircle,
     RefreshCw,
@@ -16,6 +17,7 @@
     runVersionCheck,
     runVersionCheckMany,
     cancelJob,
+    loadJobHistory,
     jobsState
   } from '$lib/stores/jobs.svelte';
   import { loadActivity, loadActivityJob } from '$lib/stores/activity.svelte';
@@ -29,6 +31,9 @@
   const itemIds = $derived(catalog?.items.map((item) => item.id) ?? []);
   const canRun = $derived(itemIds.length > 0 && !jobsState.loading);
   const liveEvents = $derived(jobsState.streamEvents);
+  const historyItem = $derived(
+    catalog?.items.find((item) => item.id === jobsState.history?.itemId)
+  );
 
   onMount(() => {
     void refreshCatalog();
@@ -76,15 +81,24 @@
   async function runOneHealth(itemId: string): Promise<void> {
     await runHealthCheck(itemId);
     await refreshAfterJob();
+    await loadJobHistory(itemId);
   }
 
   async function runOneVersion(itemId: string): Promise<void> {
     await runVersionCheck(itemId);
     await refreshAfterJob();
+    await loadJobHistory(itemId);
   }
 
   async function refreshAfterJob(): Promise<void> {
     await Promise.all([loadDashboardSummary(), loadActivity()]);
+    if (jobsState.historyItemId) {
+      await loadJobHistory(jobsState.historyItemId);
+    }
+  }
+
+  async function showHistory(itemId: string): Promise<void> {
+    await loadJobHistory(itemId);
   }
 
   function normalizeAppError(caught: unknown): AppError {
@@ -154,6 +168,14 @@
               </button>
               <button type="button" onclick={() => runOneVersion(item.id)} disabled={jobsState.loading}>
                 <PlayCircle size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onclick={() => showHistory(item.id)}
+                disabled={jobsState.historyLoading}
+                title="Show item history"
+              >
+                <History size={15} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -229,6 +251,49 @@
         </div>
       {:else}
         <p class="empty">No job transcript.</p>
+      {/if}
+    </article>
+
+    <article>
+      <div class="panel-title">
+        <History size={16} aria-hidden="true" />
+        <h2>Item History</h2>
+      </div>
+      {#if jobsState.historyLoading}
+        <p class="empty">Loading item history...</p>
+      {:else if jobsState.history}
+        <div class="history-header">
+          <strong>{historyItem?.name ?? jobsState.history.itemId}</strong>
+          <span>{jobsState.history.healthResults.length} health · {jobsState.history.versionResults.length} version</span>
+        </div>
+
+        <div class="history-section">
+          <h3>Health</h3>
+          {#each jobsState.history.healthResults as result}
+            <div class="history-row">
+              <span>{result.status}</span>
+              <p>{result.message}</p>
+              <time>{new Date(result.checkedAt).toLocaleString()}</time>
+            </div>
+          {:else}
+            <p class="empty">No health history for this item.</p>
+          {/each}
+        </div>
+
+        <div class="history-section">
+          <h3>Versions</h3>
+          {#each jobsState.history.versionResults as result}
+            <div class="history-row">
+              <span>{result.status}</span>
+              <p>{result.installedVersion || 'unknown'} → {result.latestVersion || 'unknown'}</p>
+              <time>{new Date(result.checkedAt).toLocaleString()}</time>
+            </div>
+          {:else}
+            <p class="empty">No version history for this item.</p>
+          {/each}
+        </div>
+      {:else}
+        <p class="empty">Select a catalog item to inspect recent health and version results.</p>
       {/if}
     </article>
   </section>
@@ -308,6 +373,7 @@
 
   .item-list,
   .event-list,
+  .history-section,
   dl,
   .last-job-header {
     display: grid;
@@ -332,6 +398,24 @@
     font-size: 12px;
   }
 
+  .history-header {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .history-header strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    font-size: 13px;
+  }
+
+  .history-header span {
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+
   .last-job-header button {
     min-height: 30px;
   }
@@ -349,7 +433,9 @@
 
   .item-row strong,
   .item-row span,
-  .event-list p {
+  .event-list p,
+  .history-row p,
+  .history-row time {
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -363,6 +449,8 @@
   .item-row span,
   .empty,
   .event-list p,
+  .history-row p,
+  .history-row time,
   dt {
     color: var(--color-muted);
     font-size: 12px;
@@ -399,6 +487,36 @@
   }
 
   .event-list span {
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+
+  .history-section {
+    gap: 6px;
+  }
+
+  .history-section h3 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .history-row {
+    display: grid;
+    gap: 3px;
+    padding: 8px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .history-row span {
+    width: max-content;
+    max-width: 100%;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f6f8fa;
     color: var(--color-text);
     font-family: var(--font-mono);
     font-size: 11px;

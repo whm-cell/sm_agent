@@ -4,21 +4,31 @@ import {
   healthCheck,
   healthCheckMany,
   jobsCancel,
+  jobsHistory,
   versionCheck,
   versionCheckMany
 } from '$lib/api/commands';
-import type { AppError, JobCancelState, JobRunState, JobStreamEvent } from '$lib/types/ipc';
+import type {
+  AppError,
+  JobCancelState,
+  JobHistoryState,
+  JobRunState,
+  JobStreamEvent
+} from '$lib/types/ipc';
 
 const JOB_EVENT_NAME = 'mcp-job-event';
 
 type JobsState = {
   lastRun?: JobRunState;
   lastCancel?: JobCancelState;
+  history?: JobHistoryState;
+  historyItemId?: string;
   activeJobId?: string;
   streamEvents: JobRunState['events'];
   loading: boolean;
   streaming: boolean;
   cancelling: boolean;
+  historyLoading: boolean;
   error?: AppError;
 };
 
@@ -26,7 +36,8 @@ export const jobsState = $state<JobsState>({
   streamEvents: [],
   loading: false,
   streaming: false,
-  cancelling: false
+  cancelling: false,
+  historyLoading: false
 });
 
 export async function runHealthCheck(itemId: string): Promise<void> {
@@ -57,6 +68,21 @@ export async function cancelJob(jobId: string): Promise<void> {
     jobsState.error = normalizeAppError(error);
   } finally {
     jobsState.cancelling = false;
+  }
+}
+
+export async function loadJobHistory(itemId: string, limit = 10): Promise<void> {
+  jobsState.historyLoading = true;
+  jobsState.historyItemId = itemId;
+  jobsState.error = undefined;
+
+  try {
+    const response = await jobsHistory({ itemId, limit });
+    jobsState.history = response.data;
+  } catch (error) {
+    jobsState.error = normalizeAppError(error);
+  } finally {
+    jobsState.historyLoading = false;
   }
 }
 

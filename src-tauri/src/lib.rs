@@ -17,8 +17,8 @@ mod types;
 pub use commands::{
     activity_get, activity_list, catalog_get, catalog_list, catalog_search, catalog_seed_samples,
     dashboard_summary, favorites_delete, favorites_export_json, favorites_import_json,
-    favorites_list, favorites_upsert, health_check, health_check_many, jobs_cancel, settings_get,
-    settings_reset, settings_update, sources_create, sources_delete, sources_list,
+    favorites_list, favorites_upsert, health_check, health_check_many, jobs_cancel, jobs_history,
+    settings_get, settings_reset, settings_update, sources_create, sources_delete, sources_list,
     sources_seed_defaults, sources_sync, sources_update, version_check, version_check_many,
 };
 
@@ -43,6 +43,7 @@ pub fn run() {
             version_check,
             version_check_many,
             jobs_cancel,
+            jobs_history,
             settings_get,
             settings_update,
             settings_reset,

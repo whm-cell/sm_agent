@@ -2,7 +2,8 @@ use tauri::{AppHandle, Emitter};
 
 use crate::error::AppError;
 use crate::jobs::{
-    self, JobCancelRequest, JobCancelState, JobItemRequest, JobItemsRequest, JobRunState,
+    self, JobCancelRequest, JobCancelState, JobHistoryRequest, JobHistoryState, JobItemRequest,
+    JobItemsRequest, JobRunState,
 };
 use crate::storage;
 use crate::types::CommandResponse;
@@ -79,4 +80,14 @@ pub fn jobs_cancel(
     let conn = storage::open_app_database(&app)?;
     let state = jobs::cancel_job(&conn, request)?;
     Ok(CommandResponse::local_write(state))
+}
+
+#[tauri::command]
+pub fn jobs_history(
+    app: AppHandle,
+    request: JobHistoryRequest,
+) -> Result<CommandResponse<JobHistoryState>, AppError> {
+    let conn = storage::open_app_database(&app)?;
+    let state = jobs::get_job_history(&conn, request)?;
+    Ok(CommandResponse::read_only(state))
 }

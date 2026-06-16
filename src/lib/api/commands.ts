@@ -18,6 +18,8 @@ import type {
   JobCancelRequest,
   JobCancelState,
   JobDetailState,
+  JobHistoryRequest,
+  JobHistoryState,
   JobItemRequest,
   JobItemsRequest,
   JobRunState,
@@ -45,6 +47,8 @@ const commandGroups = [
 ];
 
 const MAX_PREVIEW_BATCH_CONCURRENCY = 5;
+const DEFAULT_PREVIEW_HISTORY_LIMIT = 10;
+const MAX_PREVIEW_HISTORY_LIMIT = 25;
 
 let browserPreviewSettings: SettingsState = defaultBrowserPreviewSettings();
 let browserPreviewSources: SourcesState = defaultBrowserPreviewSources([]);
@@ -633,6 +637,37 @@ export async function jobsCancel(
   };
 }
 
+export async function jobsHistory(
+  request: JobHistoryRequest
+): Promise<CommandResponse<JobHistoryState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<JobHistoryState>>('jobs_history', { request });
+  }
+
+  const limit = previewHistoryLimit(request.limit);
+  const healthResults = [...browserPreviewHealthResults]
+    .filter((result) => result.itemId === request.itemId)
+    .reverse()
+    .slice(0, limit);
+  const versionResults = [...browserPreviewVersionResults]
+    .filter((result) => result.itemId === request.itemId)
+    .reverse()
+    .slice(0, limit);
+
+  return {
+    ok: true,
+    sideEffect: 'readOnlyMock',
+    data: {
+      requirementIds: ['REQ-005'],
+      workstreamIds: ['WS-05'],
+      itemId: request.itemId,
+      limit,
+      healthResults,
+      versionResults
+    }
+  };
+}
+
 function defaultBrowserPreviewSettings(): SettingsState {
   return {
     requirementIds: ['REQ-002'],
@@ -1165,6 +1200,18 @@ function previewSchedulerSummary(totalItems: number): JobRunState['summary']['sc
     scheduledItems: totalItems,
     parallelEvaluation: false
   };
+}
+
+function previewHistoryLimit(limit: number | undefined): number {
+  const resolved = limit ?? DEFAULT_PREVIEW_HISTORY_LIMIT;
+  if (resolved <= 0 || resolved > MAX_PREVIEW_HISTORY_LIMIT) {
+    throw {
+      code: 'VALIDATION_ERROR',
+      message: 'History limit is invalid.',
+      retryable: false
+    };
+  }
+  return resolved;
 }
 
 function uniqueIds(itemIds: string[]): string[] {
