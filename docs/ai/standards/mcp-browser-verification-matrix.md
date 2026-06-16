@@ -29,7 +29,7 @@ git diff --check
 | STAGE-01 | SQLite migration repeatability; settings/source/catalog/favorite persistence; future-stage reference tables; settings corrupt fail-closed; redaction unit tests; keyring/reference-only secret storage review | passed |
 | STAGE-02 | adapter parse tests; local skill scan fixture; duplicate sync and GitHub duplicate-upsert fixtures; custom JSON invalid fixture; Official/GitHub bounded parser fixtures; custom JSON / Official Registry / GitHub Repository fetch/cache/TTL/stale/force-refresh fake transport fixtures; offline cache search; Discover sync/search/detail/favorite/filter/sort/refresh bridge smoke; responsive layout smoke; SSRF/URL fixtures; stale fallback age summary test | passed |
 | STAGE-03 | frontend search/filter/favorite smoke; keyboard/drawer behavior; Favorites note/tag persistence; JSON import/export; Dashboard cached data; detail metadata insights; screenshot review; no raw HTML/external fetch/tracking audit | passed |
-| STAGE-04 | JobRunner event tests; cancellation tests; duplicate job behavior; event output cap; health/version fake adapter tests | planned |
+| STAGE-04 | JobRunner event tests; cancellation tests; duplicate job behavior; event output cap; health/version fake adapter tests | partial; local event transcript, fake health/version adapter, Activity write and Dashboard rollup tests passed |
 | STAGE-05 | AI explain redaction tests; prompt-boundary tests; risk scanner fixtures; provider key not returned to frontend; MVP acceptance checklist | planned |
 
 ## Planned Command Families
@@ -70,6 +70,8 @@ STAGE-01 已落地命令：
 - STAGE-03 Dashboard browser smoke：open `http://127.0.0.1:5173/`, verify Dashboard local cache metrics, seed sample catalog/favorite through Favorites, reload Dashboard summary, and check no horizontal overflow at 1280px and 390px viewport.
 - STAGE-03 Detail insight tests：`cargo test --manifest-path src-tauri/Cargo.toml catalog::tests` covers capability/provenance/safety metadata summary and redaction of secret-like metadata.
 - STAGE-03 Detail browser smoke：open `http://127.0.0.1:5173/`, seed sample catalog, navigate to Discover, open a detail drawer, verify Skill/Capability summary, capabilities, provenance, metadata keys and Safety Boundary, and check no horizontal overflow at 1280px and 390px viewport.
+- STAGE-04 local job tests：`cargo test --manifest-path src-tauri/Cargo.toml jobs::tests` covers health/version typed event transcript, result persistence, Activity write, partial batch, cancel data path, path-like id rejection and Dashboard rollups.
+- STAGE-04 frontend checks：`pnpm check` and `pnpm build` cover Health & Versions panel, Dashboard health/version rollup DTOs and browser-preview fallback.
 - Rust clippy with warnings denied when stable
 - storage/settings migration smoke
 - adapter/indexing fixtures

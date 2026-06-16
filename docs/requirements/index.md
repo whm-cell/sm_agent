@@ -1,7 +1,7 @@
 # 需求文档入口索引
 
 更新时间：2026-06-16
-当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001 / WS-01 / STAGE-00`、`REQ-002 / WS-02 / STAGE-01`、`REQ-003 / WS-03 / STAGE-02` 与 `REQ-004 / WS-04 / STAGE-03` 已完成，下一步进入 `REQ-005 / WS-05 / STAGE-04` 的 JobRunner、health/version streaming 与 cancellation。
+当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001 / WS-01 / STAGE-00`、`REQ-002 / WS-02 / STAGE-01`、`REQ-003 / WS-03 / STAGE-02` 与 `REQ-004 / WS-04 / STAGE-03` 已完成，`REQ-005 / WS-05 / STAGE-04` 已启动且首切片已完成本地 health/version job、Activity 写入和 Dashboard rollup。
 
 ## 目的
 

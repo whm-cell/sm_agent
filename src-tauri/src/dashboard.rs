@@ -6,6 +6,7 @@ use crate::activity;
 use crate::catalog::{self, CatalogItemType};
 use crate::error::AppError;
 use crate::favorites;
+use crate::jobs;
 use crate::sources::{self, SourceConfigStatus};
 use crate::types::{
     DashboardActivityCacheSummary, DashboardCacheSummary, DashboardCatalogCacheSummary,
@@ -22,7 +23,7 @@ pub fn load_dashboard_summary(conn: &Connection) -> Result<DashboardSummary, App
 
     Ok(DashboardSummary {
         product_name: "MCP Skills Browser".to_string(),
-        stage: "STAGE-03".to_string(),
+        stage: "STAGE-04".to_string(),
         requirement_ids: requirement_ids(),
         workstream_ids: workstream_ids(),
         command_groups: command_groups(),
@@ -82,6 +83,8 @@ pub fn load_dashboard_summary(conn: &Connection) -> Result<DashboardSummary, App
                 latest_event_type: activity.last().map(|event| event.event_type.clone()),
                 latest_timestamp: activity.last().map(|event| event.timestamp.clone()),
             },
+            health: jobs::dashboard_health_summary(conn)?,
+            versions: jobs::dashboard_version_summary(conn)?,
             unavailable: unavailable_summary(),
         },
         activity,
@@ -128,7 +131,7 @@ fn security_boundaries() -> Vec<String> {
         "No default MCP tool or skill script execution",
         "Frontend has no external fetch",
         "Rust commands are typed and enumerated",
-        "Health and version jobs stay unsupported before STAGE-04",
+        "Health and version checks use cached metadata only in STAGE-04",
     ]
     .into_iter()
     .map(str::to_string)
@@ -161,15 +164,16 @@ fn navigation_summary() -> Vec<NavigationSummary> {
         NavigationSummary {
             id: "health".to_string(),
             label: "Health & Versions".to_string(),
-            status: StageStatus::Unsupported,
-            message: "Health and version jobs are not active before STAGE-04.".to_string(),
+            status: StageStatus::ManualOnly,
+            message:
+                "Local health and version job commands are available without external execution."
+                    .to_string(),
         },
         NavigationSummary {
             id: "activity".to_string(),
             label: "Activity".to_string(),
-            status: StageStatus::ManualOnly,
-            message: "Local activity events can be read; JobRunner streaming is still pending."
-                .to_string(),
+            status: StageStatus::Ok,
+            message: "Local activity events include health and version job summaries.".to_string(),
         },
         NavigationSummary {
             id: "settings".to_string(),
@@ -186,15 +190,15 @@ fn unavailable_summary() -> Vec<DashboardUnavailableSummary> {
         DashboardUnavailableSummary {
             id: "health".to_string(),
             label: "Health checks".to_string(),
-            status: StageStatus::Unsupported,
-            message: "Health checks are planned for STAGE-04 and do not run from Dashboard."
+            status: StageStatus::ManualOnly,
+            message: "Health checks run from explicit commands using cached metadata only."
                 .to_string(),
         },
         DashboardUnavailableSummary {
             id: "version".to_string(),
             label: "Version checks".to_string(),
-            status: StageStatus::Unsupported,
-            message: "Version checks are planned for STAGE-04 and do not run from Dashboard."
+            status: StageStatus::ManualOnly,
+            message: "Version checks use cached metadata and do not fetch release/tag data."
                 .to_string(),
         },
     ]
@@ -205,6 +209,7 @@ fn requirement_ids() -> Vec<String> {
         "REQ-002".to_string(),
         "REQ-003".to_string(),
         "REQ-004".to_string(),
+        "REQ-005".to_string(),
     ]
 }
 
@@ -213,6 +218,7 @@ fn workstream_ids() -> Vec<String> {
         "WS-02".to_string(),
         "WS-03".to_string(),
         "WS-04".to_string(),
+        "WS-05".to_string(),
     ]
 }
 
@@ -239,10 +245,10 @@ mod tests {
 
         let summary = load_dashboard_summary(&conn).expect("dashboard summary should load");
 
-        assert_eq!(summary.stage, "STAGE-03");
+        assert_eq!(summary.stage, "STAGE-04");
         assert_eq!(
             summary.requirement_ids,
-            vec!["REQ-002", "REQ-003", "REQ-004"]
+            vec!["REQ-002", "REQ-003", "REQ-004", "REQ-005"]
         );
         assert_eq!(summary.cache.sources.total, 2);
         assert_eq!(summary.cache.catalog.total, 2);
@@ -251,11 +257,13 @@ mod tests {
         assert_eq!(summary.cache.favorites.total, 1);
         assert_eq!(summary.cache.favorites.tagged, 1);
         assert_eq!(summary.cache.favorites.coverage_percent, 50);
+        assert_eq!(summary.cache.health.total, 0);
+        assert_eq!(summary.cache.versions.total, 0);
         assert!(summary
             .cache
             .unavailable
             .iter()
-            .all(|item| item.status == StageStatus::Unsupported));
+            .all(|item| item.status == StageStatus::ManualOnly));
         assert!(summary
             .security_boundaries
             .iter()

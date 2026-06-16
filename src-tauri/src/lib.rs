@@ -5,6 +5,7 @@ mod commands;
 mod dashboard;
 mod error;
 mod favorites;
+mod jobs;
 mod network;
 mod redaction;
 mod settings;
@@ -16,9 +17,9 @@ mod types;
 pub use commands::{
     activity_list, catalog_get, catalog_list, catalog_search, catalog_seed_samples,
     dashboard_summary, favorites_delete, favorites_export_json, favorites_import_json,
-    favorites_list, favorites_upsert, settings_get, settings_reset, settings_update,
-    sources_create, sources_delete, sources_list, sources_seed_defaults, sources_sync,
-    sources_update,
+    favorites_list, favorites_upsert, health_check, health_check_many, jobs_cancel, settings_get,
+    settings_reset, settings_update, sources_create, sources_delete, sources_list,
+    sources_seed_defaults, sources_sync, sources_update, version_check, version_check_many,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -36,6 +37,11 @@ pub fn run() {
             favorites_delete,
             favorites_export_json,
             favorites_import_json,
+            health_check,
+            health_check_many,
+            version_check,
+            version_check_many,
+            jobs_cancel,
             settings_get,
             settings_update,
             settings_reset,

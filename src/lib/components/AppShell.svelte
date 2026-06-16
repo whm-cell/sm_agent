@@ -4,6 +4,7 @@
   import DashboardPanel from '$lib/components/DashboardPanel.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import FavoritesPanel from '$lib/components/FavoritesPanel.svelte';
+  import HealthPanel from '$lib/components/HealthPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import SidebarNav from '$lib/components/SidebarNav.svelte';
   import SourcesPanel from '$lib/components/SourcesPanel.svelte';
@@ -96,7 +97,8 @@
           class:single-pane={activeId === 'dashboard' ||
             activeId === 'settings' ||
             activeId === 'discover' ||
-            activeId === 'favorites'}
+            activeId === 'favorites' ||
+            activeId === 'health'}
           aria-label="Navigation workspace"
         >
           {#if activeId === 'dashboard'}
@@ -107,11 +109,13 @@
             <SourcesPanel />
           {:else if activeId === 'favorites'}
             <FavoritesPanel />
+          {:else if activeId === 'health'}
+            <HealthPanel />
           {:else if selectedItem}
             <EmptyState item={selectedItem} />
           {/if}
 
-          {#if activeId !== 'dashboard' && activeId !== 'settings' && activeId !== 'discover' && activeId !== 'favorites'}
+          {#if activeId !== 'dashboard' && activeId !== 'settings' && activeId !== 'discover' && activeId !== 'favorites' && activeId !== 'health'}
             <section class="command-groups" aria-label="Typed command groups">
               <div class="panel-title">
                 <Command size={16} aria-hidden="true" />

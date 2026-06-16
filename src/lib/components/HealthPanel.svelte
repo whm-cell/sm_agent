@@ -1,0 +1,349 @@
+<script lang="ts">
+  import { Activity, HeartPulse, PlayCircle, RefreshCw, Tags } from '@lucide/svelte';
+  import { onMount } from 'svelte';
+  import { catalogList, catalogSeedSamples } from '$lib/api/commands';
+  import {
+    runHealthCheck,
+    runHealthCheckMany,
+    runVersionCheck,
+    runVersionCheckMany,
+    jobsState
+  } from '$lib/stores/jobs.svelte';
+  import { loadActivity } from '$lib/stores/activity.svelte';
+  import { loadDashboardSummary } from '$lib/stores/dashboard.svelte';
+  import type { AppError, CatalogState } from '$lib/types/ipc';
+
+  let catalog = $state<CatalogState>();
+  let loadingCatalog = $state(false);
+  let error = $state<AppError>();
+
+  const itemIds = $derived(catalog?.items.map((item) => item.id) ?? []);
+  const canRun = $derived(itemIds.length > 0 && !jobsState.loading);
+
+  onMount(() => {
+    void refreshCatalog();
+  });
+
+  async function refreshCatalog(): Promise<void> {
+    loadingCatalog = true;
+    error = undefined;
+
+    try {
+      const response = await catalogList();
+      catalog = response.data;
+    } catch (caught) {
+      error = normalizeAppError(caught);
+    } finally {
+      loadingCatalog = false;
+    }
+  }
+
+  async function seedSamples(): Promise<void> {
+    loadingCatalog = true;
+    error = undefined;
+
+    try {
+      const response = await catalogSeedSamples();
+      catalog = response.data;
+      await refreshAfterJob();
+    } catch (caught) {
+      error = normalizeAppError(caught);
+    } finally {
+      loadingCatalog = false;
+    }
+  }
+
+  async function runAllHealth(): Promise<void> {
+    await runHealthCheckMany(itemIds);
+    await refreshAfterJob();
+  }
+
+  async function runAllVersions(): Promise<void> {
+    await runVersionCheckMany(itemIds);
+    await refreshAfterJob();
+  }
+
+  async function runOneHealth(itemId: string): Promise<void> {
+    await runHealthCheck(itemId);
+    await refreshAfterJob();
+  }
+
+  async function runOneVersion(itemId: string): Promise<void> {
+    await runVersionCheck(itemId);
+    await refreshAfterJob();
+  }
+
+  async function refreshAfterJob(): Promise<void> {
+    await Promise.all([loadDashboardSummary(), loadActivity()]);
+  }
+
+  function normalizeAppError(caught: unknown): AppError {
+    if (typeof caught === 'object' && caught !== null && 'code' in caught && 'message' in caught) {
+      return caught as AppError;
+    }
+
+    return {
+      code: 'CATALOG_COMMAND_FAILED',
+      message: 'The catalog command failed before returning a typed error.',
+      retryable: true
+    };
+  }
+</script>
+
+<section class="health-panel" aria-label="Health and version jobs">
+  <div class="panel-toolbar">
+    <button type="button" onclick={refreshCatalog} disabled={loadingCatalog} title="Refresh catalog">
+      <RefreshCw size={16} aria-hidden="true" />
+    </button>
+    <button type="button" onclick={seedSamples} disabled={loadingCatalog || jobsState.loading}>
+      <Tags size={16} aria-hidden="true" />
+      <span>Seed Samples</span>
+    </button>
+    <button type="button" onclick={runAllHealth} disabled={!canRun}>
+      <HeartPulse size={16} aria-hidden="true" />
+      <span>Run Health</span>
+    </button>
+    <button type="button" onclick={runAllVersions} disabled={!canRun}>
+      <PlayCircle size={16} aria-hidden="true" />
+      <span>Run Versions</span>
+    </button>
+  </div>
+
+  {#if error || jobsState.error}
+    <div class="error-panel" role="alert">
+      <strong>{(error ?? jobsState.error)?.code}</strong>
+      <p>{(error ?? jobsState.error)?.message}</p>
+    </div>
+  {/if}
+
+  <section class="job-grid">
+    <article>
+      <div class="panel-title">
+        <HeartPulse size={16} aria-hidden="true" />
+        <h2>Catalog Jobs</h2>
+      </div>
+      <div class="item-list">
+        {#each catalog?.items ?? [] as item}
+          <div class="item-row">
+            <div>
+              <strong>{item.name}</strong>
+              <span>{item.sourceLabel} · {item.itemType}</span>
+            </div>
+            <div class="row-actions">
+              <button type="button" onclick={() => runOneHealth(item.id)} disabled={jobsState.loading}>
+                <HeartPulse size={15} aria-hidden="true" />
+              </button>
+              <button type="button" onclick={() => runOneVersion(item.id)} disabled={jobsState.loading}>
+                <PlayCircle size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        {:else}
+          <p class="empty">No cached catalog items.</p>
+        {/each}
+      </div>
+    </article>
+
+    <article>
+      <div class="panel-title">
+        <Activity size={16} aria-hidden="true" />
+        <h2>Last Job</h2>
+      </div>
+      {#if jobsState.lastRun}
+        <dl>
+          <div>
+            <dt>Status</dt>
+            <dd>{jobsState.lastRun.job.status}</dd>
+          </div>
+          <div>
+            <dt>Items</dt>
+            <dd>{jobsState.lastRun.summary.succeeded}/{jobsState.lastRun.summary.totalItems}</dd>
+          </div>
+          <div>
+            <dt>Unknown</dt>
+            <dd>{jobsState.lastRun.summary.unknown}</dd>
+          </div>
+          <div>
+            <dt>Events</dt>
+            <dd>{jobsState.lastRun.events.length}</dd>
+          </div>
+        </dl>
+        <div class="event-list">
+          {#each jobsState.lastRun.events as event}
+            <div>
+              <span>{event.eventType}</span>
+              <p>{event.message}</p>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <p class="empty">No job transcript.</p>
+      {/if}
+    </article>
+  </section>
+</section>
+
+<style>
+  .health-panel {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .panel-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .job-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+    gap: 12px;
+  }
+
+  article,
+  .error-panel {
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface);
+  }
+
+  article,
+  .error-panel {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  h2,
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  h2 {
+    color: var(--color-text);
+    font-size: 14px;
+  }
+
+  .item-list,
+  .event-list,
+  dl {
+    display: grid;
+    gap: 8px;
+  }
+
+  .item-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+  }
+
+  .item-row strong,
+  .item-row span,
+  .event-list p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .item-row strong {
+    display: block;
+    color: var(--color-text);
+    font-size: 13px;
+  }
+
+  .item-row span,
+  .empty,
+  .event-list p,
+  dt {
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+
+  .row-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .row-actions button {
+    width: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  dd {
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .event-list div {
+    display: grid;
+    gap: 3px;
+    padding: 8px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .event-list span {
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+
+  .error-panel {
+    border-color: rgba(207, 34, 46, 0.3);
+    background: rgba(207, 34, 46, 0.06);
+    color: var(--color-danger);
+  }
+
+  @media (max-width: 900px) {
+    .job-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .item-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

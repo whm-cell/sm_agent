@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Activity, Database, Layers, ShieldAlert, Star } from '@lucide/svelte';
+  import { Activity, Database, GitCompare, HeartPulse, Layers, ShieldAlert, Star } from '@lucide/svelte';
   import type { DashboardSummary } from '$lib/types/ipc';
 
   let { summary }: { summary: DashboardSummary } = $props();
@@ -12,6 +12,12 @@
   );
   const sourceConfigText = $derived(
     `${cache.sources.configured} configured · ${cache.sources.missing} missing · ${cache.sources.corrupt} corrupt`
+  );
+  const healthText = $derived(
+    `${cache.health.ok} ok · ${cache.health.broken} broken · ${cache.health.authRequired} auth · ${cache.health.unknown} unknown`
+  );
+  const versionText = $derived(
+    `${cache.versions.current} current · ${cache.versions.outdated} outdated · ${cache.versions.unknown} unknown`
   );
 </script>
 
@@ -52,6 +58,24 @@
       <strong>{cache.activity.totalLoaded}</strong>
       <p>{cache.activity.latestEventType ?? 'No events'} · {latestActivityTime}</p>
     </article>
+
+    <article>
+      <div class="metric-title">
+        <HeartPulse size={18} aria-hidden="true" />
+        <span>Health</span>
+      </div>
+      <strong>{cache.health.total}</strong>
+      <p>{healthText}</p>
+    </article>
+
+    <article>
+      <div class="metric-title">
+        <GitCompare size={18} aria-hidden="true" />
+        <span>Versions</span>
+      </div>
+      <strong>{cache.versions.total}</strong>
+      <p>{versionText}</p>
+    </article>
   </section>
 
   <section class="detail-grid" aria-label="Dashboard readiness">
@@ -74,7 +98,7 @@
     </article>
 
     <article>
-      <h2>Deferred Checks</h2>
+      <h2>Job Boundary</h2>
       <div class="deferred-list">
         {#each cache.unavailable as item}
           <div>
@@ -102,7 +126,7 @@
   }
 
   .metric-grid {
-    grid-template-columns: repeat(4, minmax(160px, 1fr));
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
   }
 
   .detail-grid {

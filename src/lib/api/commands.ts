@@ -13,6 +13,12 @@ import type {
   FavoritesImportState,
   FavoriteUpsertRequest,
   FavoritesState,
+  HealthCheckRecord,
+  JobCancelRequest,
+  JobCancelState,
+  JobItemRequest,
+  JobItemsRequest,
+  JobRunState,
   SourceCreateRequest,
   SourceDeleteRequest,
   SourceSyncRequest,
@@ -20,7 +26,8 @@ import type {
   SourcesState,
   SourceUpdateRequest,
   SettingsState,
-  SettingsUpdateRequest
+  SettingsUpdateRequest,
+  VersionCheckRecord
 } from '$lib/types/ipc';
 
 const commandGroups = [
@@ -40,6 +47,8 @@ let browserPreviewSources: SourcesState = defaultBrowserPreviewSources([]);
 let browserPreviewCatalog: CatalogState = defaultBrowserPreviewCatalog([]);
 let browserPreviewFavorites: FavoritesState = defaultBrowserPreviewFavorites([]);
 let browserPreviewActivity: ActivitySummary[] = [];
+let browserPreviewHealthResults: HealthCheckRecord[] = [];
+let browserPreviewVersionResults: VersionCheckRecord[] = [];
 
 export function hasTauriIpc(): boolean {
   return typeof window !== 'undefined' && window.__TAURI_INTERNALS__ !== undefined;
@@ -516,6 +525,76 @@ export async function favoritesImportJson(
   };
 }
 
+export async function healthCheck(
+  request: JobItemRequest
+): Promise<CommandResponse<JobRunState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<JobRunState>>('health_check', { request });
+  }
+
+  return {
+    ok: true,
+    sideEffect: 'localWrite',
+    data: runPreviewHealthJob([request.itemId])
+  };
+}
+
+export async function healthCheckMany(
+  request: JobItemsRequest
+): Promise<CommandResponse<JobRunState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<JobRunState>>('health_check_many', { request });
+  }
+
+  return {
+    ok: true,
+    sideEffect: 'localWrite',
+    data: runPreviewHealthJob(request.itemIds)
+  };
+}
+
+export async function versionCheck(
+  request: JobItemRequest
+): Promise<CommandResponse<JobRunState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<JobRunState>>('version_check', { request });
+  }
+
+  return {
+    ok: true,
+    sideEffect: 'localWrite',
+    data: runPreviewVersionJob([request.itemId])
+  };
+}
+
+export async function versionCheckMany(
+  request: JobItemsRequest
+): Promise<CommandResponse<JobRunState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<JobRunState>>('version_check_many', { request });
+  }
+
+  return {
+    ok: true,
+    sideEffect: 'localWrite',
+    data: runPreviewVersionJob(request.itemIds)
+  };
+}
+
+export async function jobsCancel(
+  request: JobCancelRequest
+): Promise<CommandResponse<JobCancelState>> {
+  if (hasTauriIpc()) {
+    return invoke<CommandResponse<JobCancelState>>('jobs_cancel', { request });
+  }
+
+  throw {
+    code: 'VALIDATION_ERROR',
+    message: 'Browser preview jobs finish immediately and cannot be cancelled.',
+    retryable: false
+  };
+}
+
 function defaultBrowserPreviewSettings(): SettingsState {
   return {
     requirementIds: ['REQ-002'],
@@ -671,9 +750,9 @@ function browserPreviewDashboardSummary(): DashboardSummary {
 
   return {
     productName: 'MCP Skills Browser',
-    stage: 'STAGE-03',
-    requirementIds: ['REQ-002', 'REQ-003', 'REQ-004'],
-    workstreamIds: ['WS-02', 'WS-03', 'WS-04'],
+    stage: 'STAGE-04',
+    requirementIds: ['REQ-002', 'REQ-003', 'REQ-004', 'REQ-005'],
+    workstreamIds: ['WS-02', 'WS-03', 'WS-04', 'WS-05'],
     commandGroups,
     securityBoundaries: [
       'Dashboard reads local SQLite cache only',
@@ -681,7 +760,7 @@ function browserPreviewDashboardSummary(): DashboardSummary {
       'No default MCP tool or skill script execution',
       'Frontend has no external fetch',
       'Rust commands are typed and enumerated',
-      'Health and version jobs stay unsupported before STAGE-04'
+      'Health and version checks use cached metadata only in STAGE-04'
     ],
     navigation: [
       {
@@ -705,14 +784,14 @@ function browserPreviewDashboardSummary(): DashboardSummary {
       {
         id: 'health',
         label: 'Health & Versions',
-        status: 'unsupported',
-        message: 'Health and version jobs are not active before STAGE-04.'
+        status: 'manualOnly',
+        message: 'Local health and version job commands are available without external execution.'
       },
       {
         id: 'activity',
         label: 'Activity',
-        status: 'manualOnly',
-        message: 'Local activity events can be read; JobRunner streaming is still pending.'
+        status: 'ok',
+        message: 'Local activity events include health and version job summaries.'
       },
       {
         id: 'settings',
@@ -753,24 +832,234 @@ function browserPreviewDashboardSummary(): DashboardSummary {
         latestEventType: latestActivity?.eventType,
         latestTimestamp: latestActivity?.timestamp
       },
+      health: {
+        total: browserPreviewHealthResults.length,
+        ok: browserPreviewHealthResults.filter((result) => result.status === 'ok').length,
+        broken: browserPreviewHealthResults.filter((result) => result.status === 'broken').length,
+        authRequired: browserPreviewHealthResults.filter((result) => result.status === 'authRequired').length,
+        unknown: browserPreviewHealthResults.filter((result) => result.status === 'unknown').length,
+        latestTimestamp: browserPreviewHealthResults.at(-1)?.checkedAt
+      },
+      versions: {
+        total: browserPreviewVersionResults.length,
+        current: browserPreviewVersionResults.filter((result) => result.status === 'current').length,
+        outdated: browserPreviewVersionResults.filter((result) => result.status === 'outdated').length,
+        unknown: browserPreviewVersionResults.filter((result) => result.status === 'unknown').length,
+        latestTimestamp: browserPreviewVersionResults.at(-1)?.checkedAt
+      },
       unavailable: [
         {
           id: 'health',
           label: 'Health checks',
-          status: 'unsupported',
-          message: 'Health checks are planned for STAGE-04 and do not run from Dashboard.'
+          status: 'manualOnly',
+          message: 'Health checks run from explicit commands using cached metadata only.'
         },
         {
           id: 'version',
           label: 'Version checks',
-          status: 'unsupported',
-          message: 'Version checks are planned for STAGE-04 and do not run from Dashboard.'
+          status: 'manualOnly',
+          message: 'Version checks use cached metadata and do not fetch release/tag data.'
         }
       ]
     },
     activity: browserPreviewActivity,
     generatedAt: new Date().toISOString()
   };
+}
+
+function runPreviewHealthJob(itemIds: string[]): JobRunState {
+  const jobId = `browser-preview-health-${Date.now()}`;
+  const startedAt = new Date().toISOString();
+  const events: JobRunState['events'] = [
+    {
+      jobId,
+      eventType: 'started',
+      message: 'Health check job started.',
+      timestamp: startedAt
+    }
+  ];
+  const results: HealthCheckRecord[] = [];
+  let failed = 0;
+  let unknown = 0;
+
+  for (const itemId of uniqueIds(itemIds)) {
+    const item = browserPreviewCatalog.items.find((entry) => entry.id === itemId);
+    events.push({
+      jobId,
+      eventType: 'itemStarted',
+      itemId,
+      message: 'Checking cached health metadata.',
+      timestamp: new Date().toISOString()
+    });
+
+    if (!item) {
+      failed += 1;
+      events.push({
+        jobId,
+        eventType: 'error',
+        itemId,
+        message: 'Catalog item was not found.',
+        timestamp: new Date().toISOString()
+      });
+      continue;
+    }
+
+    const status = item.metadata.capabilities.length > 0 || item.itemType === 'agentSkill' ? 'ok' : 'unknown';
+    if (status === 'unknown') unknown += 1;
+    const checkedAt = new Date().toISOString();
+    const result: HealthCheckRecord = {
+      id: `browser-preview-health-result-${Date.now()}-${results.length}`,
+      itemId: item.id,
+      status,
+      message: 'Cached metadata is present; no external execution was performed.',
+      checkedAt
+    };
+    results.push(result);
+    events.push({
+      jobId,
+      eventType: 'itemFinished',
+      itemId: item.id,
+      message: `Health status: ${status}`,
+      timestamp: checkedAt
+    });
+  }
+
+  browserPreviewHealthResults = [...browserPreviewHealthResults, ...results];
+  events.push({
+    jobId,
+    eventType: 'finished',
+    message: 'Health check job finished.',
+    timestamp: new Date().toISOString()
+  });
+  recordPreviewActivity('health_check_finished', 'Health check job finished.');
+
+  return previewJobRunState(jobId, 'healthCheck', itemIds, events, results, [], failed, unknown);
+}
+
+function runPreviewVersionJob(itemIds: string[]): JobRunState {
+  const jobId = `browser-preview-version-${Date.now()}`;
+  const startedAt = new Date().toISOString();
+  const events: JobRunState['events'] = [
+    {
+      jobId,
+      eventType: 'started',
+      message: 'Version check job started.',
+      timestamp: startedAt
+    }
+  ];
+  const results: VersionCheckRecord[] = [];
+  let failed = 0;
+  let unknown = 0;
+
+  for (const itemId of uniqueIds(itemIds)) {
+    const item = browserPreviewCatalog.items.find((entry) => entry.id === itemId);
+    events.push({
+      jobId,
+      eventType: 'itemStarted',
+      itemId,
+      message: 'Checking cached version metadata.',
+      timestamp: new Date().toISOString()
+    });
+
+    if (!item) {
+      failed += 1;
+      events.push({
+        jobId,
+        eventType: 'error',
+        itemId,
+        message: 'Catalog item was not found.',
+        timestamp: new Date().toISOString()
+      });
+      continue;
+    }
+
+    const installedVersion = metadataFact(item, 'Version') ?? '';
+    const latestVersion = metadataFact(item, 'Latest release') ?? '';
+    const status =
+      installedVersion.length === 0 || latestVersion.length === 0
+        ? 'unknown'
+        : normalizeVersion(installedVersion) === normalizeVersion(latestVersion)
+          ? 'current'
+          : 'outdated';
+    if (status === 'unknown') unknown += 1;
+    const checkedAt = new Date().toISOString();
+    const result: VersionCheckRecord = {
+      id: `browser-preview-version-result-${Date.now()}-${results.length}`,
+      itemId: item.id,
+      status,
+      installedVersion,
+      latestVersion,
+      checkedAt
+    };
+    results.push(result);
+    events.push({
+      jobId,
+      eventType: 'itemFinished',
+      itemId: item.id,
+      message: `Version status: ${status}`,
+      timestamp: checkedAt
+    });
+  }
+
+  browserPreviewVersionResults = [...browserPreviewVersionResults, ...results];
+  events.push({
+    jobId,
+    eventType: 'finished',
+    message: 'Version check job finished.',
+    timestamp: new Date().toISOString()
+  });
+  recordPreviewActivity('version_check_finished', 'Version check job finished.');
+
+  return previewJobRunState(jobId, 'versionCheck', itemIds, events, [], results, failed, unknown);
+}
+
+function previewJobRunState(
+  jobId: string,
+  jobType: JobRunState['job']['jobType'],
+  itemIds: string[],
+  events: JobRunState['events'],
+  healthResults: HealthCheckRecord[],
+  versionResults: VersionCheckRecord[],
+  failed: number,
+  unknown: number
+): JobRunState {
+  const uniqueItemIds = uniqueIds(itemIds);
+  const succeeded = healthResults.length + versionResults.length;
+  return {
+    requirementIds: ['REQ-005'],
+    workstreamIds: ['WS-05'],
+    job: {
+      id: jobId,
+      jobType,
+      targetItemId: uniqueItemIds.length === 1 ? uniqueItemIds[0] : undefined,
+      status: failed === 0 ? 'succeeded' : succeeded === 0 ? 'failed' : 'partial',
+      message: jobType === 'healthCheck' ? 'Health check job finished.' : 'Version check job finished.',
+      startedAt: events[0]?.timestamp ?? new Date().toISOString(),
+      finishedAt: events.at(-1)?.timestamp
+    },
+    events,
+    healthResults,
+    versionResults,
+    summary: {
+      totalItems: uniqueItemIds.length,
+      succeeded,
+      failed,
+      unknown,
+      partial: failed > 0 && succeeded > 0
+    }
+  };
+}
+
+function uniqueIds(itemIds: string[]): string[] {
+  return [...new Set(itemIds.map((itemId) => itemId.trim()).filter(Boolean))];
+}
+
+function metadataFact(item: CatalogState['items'][number], label: string): string | undefined {
+  return item.metadata.provenance.find((fact) => fact.label === label)?.value;
+}
+
+function normalizeVersion(value: string): string {
+  return value.trim().replace(/^v/i, '').toLowerCase();
 }
 
 function recordPreviewActivity(eventType: string, message: string): void {

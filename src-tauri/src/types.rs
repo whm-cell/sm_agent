@@ -124,6 +124,27 @@ pub struct DashboardActivityCacheSummary {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct DashboardHealthCacheSummary {
+    pub total: usize,
+    pub ok: usize,
+    pub broken: usize,
+    pub auth_required: usize,
+    pub unknown: usize,
+    pub latest_timestamp: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardVersionCacheSummary {
+    pub total: usize,
+    pub current: usize,
+    pub outdated: usize,
+    pub unknown: usize,
+    pub latest_timestamp: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct DashboardUnavailableSummary {
     pub id: String,
     pub label: String,
@@ -138,6 +159,8 @@ pub struct DashboardCacheSummary {
     pub catalog: DashboardCatalogCacheSummary,
     pub favorites: DashboardFavoritesCacheSummary,
     pub activity: DashboardActivityCacheSummary,
+    pub health: DashboardHealthCacheSummary,
+    pub versions: DashboardVersionCacheSummary,
     pub unavailable: Vec<DashboardUnavailableSummary>,
 }
 

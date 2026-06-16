@@ -82,4 +82,4 @@ Browser smoke：
 - [AI 文档入口索引](../index.md)
 - [当前工作上下文](../working-context.md)
 - [需求追踪矩阵](../../requirements/traceability-matrix.md)
-- 相关 `handoff`：[stage-00-harness-initialization.md](../handoffs/active/stage-00-harness-initialization.md)
+- 相关 `handoff`：[stage-00-harness-initialization.md](../handoffs/archive/stage-00-harness-initialization.md)

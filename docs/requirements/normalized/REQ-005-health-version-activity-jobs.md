@@ -4,7 +4,7 @@
 需求编号：REQ-005
 来源文档：REQDOC-001
 需求标题：测活、版本检测和后台任务
-状态：待开始
+状态：已启动
 
 ## 背景
 
@@ -55,8 +55,9 @@ PRD 要求来源同步、健康检查、版本检测和索引构建等耗时操�
 
 ## 风险与待澄清项
 
-- MCP stdio/http 初始化可能有副作用风险；MVP 只允许 list 能力，不调用具体 tool。
+- MCP stdio/http 初始化可能有副作用风险；STAGE-04 首切片已不做真实 initialize，仅用 cached metadata fake/local adapter 建立 job/result/history boundary。
 - 环境变量缺失只能提示，不应读取或输出用户 secret 值。
+- 首切片已完成 typed event transcript、local health/version result persistence、Activity safe log、Health & Versions UI 和 Dashboard rollup；真实 streaming/cancellation 仍待后续切片。
 
 ## 关联工作流
 

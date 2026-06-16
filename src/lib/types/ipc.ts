@@ -60,6 +60,23 @@ export type DashboardActivityCacheSummary = {
   latestTimestamp?: string;
 };
 
+export type DashboardHealthCacheSummary = {
+  total: number;
+  ok: number;
+  broken: number;
+  authRequired: number;
+  unknown: number;
+  latestTimestamp?: string;
+};
+
+export type DashboardVersionCacheSummary = {
+  total: number;
+  current: number;
+  outdated: number;
+  unknown: number;
+  latestTimestamp?: string;
+};
+
 export type DashboardUnavailableSummary = {
   id: string;
   label: string;
@@ -72,6 +89,8 @@ export type DashboardCacheSummary = {
   catalog: DashboardCatalogCacheSummary;
   favorites: DashboardFavoritesCacheSummary;
   activity: DashboardActivityCacheSummary;
+  health: DashboardHealthCacheSummary;
+  versions: DashboardVersionCacheSummary;
   unavailable: DashboardUnavailableSummary[];
 };
 
@@ -321,4 +340,94 @@ export type FavoritesImportState = {
   workstreamIds: string[];
   summary: FavoritesImportSummary;
   favorites: FavoritesState;
+};
+
+export type JobType = 'healthCheck' | 'versionCheck';
+
+export type JobStatus = 'running' | 'succeeded' | 'failed' | 'partial' | 'cancelled';
+
+export type JobEventType =
+  | 'started'
+  | 'progress'
+  | 'itemStarted'
+  | 'itemFinished'
+  | 'warning'
+  | 'error'
+  | 'cancelled'
+  | 'finished';
+
+export type HealthStatus = 'ok' | 'broken' | 'authRequired' | 'unknown';
+
+export type VersionStatus = 'current' | 'outdated' | 'unknown';
+
+export type JobItemRequest = {
+  itemId: string;
+};
+
+export type JobItemsRequest = {
+  itemIds: string[];
+};
+
+export type JobCancelRequest = {
+  jobId: string;
+};
+
+export type JobRecord = {
+  id: string;
+  jobType: JobType;
+  targetItemId?: string;
+  status: JobStatus;
+  message: string;
+  startedAt: string;
+  finishedAt?: string;
+};
+
+export type JobEventRecord = {
+  jobId: string;
+  eventType: JobEventType;
+  itemId?: string;
+  message: string;
+  timestamp: string;
+};
+
+export type HealthCheckRecord = {
+  id: string;
+  itemId: string;
+  status: HealthStatus;
+  message: string;
+  checkedAt: string;
+};
+
+export type VersionCheckRecord = {
+  id: string;
+  itemId: string;
+  status: VersionStatus;
+  installedVersion: string;
+  latestVersion: string;
+  checkedAt: string;
+};
+
+export type JobRunSummary = {
+  totalItems: number;
+  succeeded: number;
+  failed: number;
+  unknown: number;
+  partial: boolean;
+};
+
+export type JobRunState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  job: JobRecord;
+  events: JobEventRecord[];
+  healthResults: HealthCheckRecord[];
+  versionResults: VersionCheckRecord[];
+  summary: JobRunSummary;
+};
+
+export type JobCancelState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  job: JobRecord;
+  event: JobEventRecord;
 };
