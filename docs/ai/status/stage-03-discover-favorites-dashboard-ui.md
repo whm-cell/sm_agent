@@ -20,12 +20,14 @@
 
 - 已完成：继承 STAGE-01 backend-owned SQLite、settings、sources/catalog/favorites/activity。
 - 已完成：继承 STAGE-02 source adapters、cached `catalog_search/catalog_get`、Discover detail panel、favorite/remove bridge、前端视图筛选和稳定排序。
-- 进行中：STAGE-03 第一切片规划，优先 Favorites 备注/标签编辑闭环。
+- 已完成：STAGE-03 第一切片 Favorites 备注/标签编辑闭环；Favorites saved list 和 Discover detail drawer 共享 `favoriteDraftForItem` / `saveFavorite` store action，后端增加 reopen persistence fixture。
 - 未开始：Favorites JSON 导入导出、Dashboard 缓存数据串联和完整详情信息密度。
 
 ## 本阶段关键成果
 
-- 当前阶段刚启动，尚未新增 STAGE-03 专属实现成果。
+- Favorites saved list 现在可以直接编辑 note/tags 并保存；保存后候选列表和 Activity 立即刷新。
+- Discover detail drawer 现在可以编辑当前 item 的 favorite note/tags；未收藏 item 可从详情直接保存为 favorite。
+- Rust fixture 已覆盖 favorite note/tags 在关闭连接并重新打开 SQLite 后仍保留。
 - Browser preview 已有 honest fallback，真实 local sync 仍只在 Tauri runtime 的 Rust command 内执行。
 
 ## 第一批候选切片
@@ -43,13 +45,13 @@
 
 ## 下一阶段重点
 
-- 当前仍在 STAGE-03；下一步不是切换阶段，而是完成 Favorites 备注/标签编辑闭环。
+- 当前仍在 STAGE-03；下一步不是切换阶段，而是设计并实现 Favorites JSON 导入导出的 typed backend boundary。
 - STAGE-04 才进入 JobRunner、health/version streaming 和 cancellation。
 
 ## 验收判断
 
-- 待通过：搜索结果可收藏，收藏后立即出现在 Favorites。
-- 待通过：收藏备注和本地标签重启后保留。
+- 已通过：搜索结果可收藏，收藏后立即出现在 Favorites，并可从 Favorites saved list 与 Discover detail drawer 编辑 note/tags。
+- 已通过：收藏备注和本地标签在 SQLite reopen fixture 中保留。
 - 待通过：收藏可导出为 JSON 并重新导入。
 - 待通过：详情抽屉展示 capabilities 或 Skill 摘要。
 - 待通过：Dashboard 无网络时显示缓存数据。
@@ -65,6 +67,17 @@ cargo check --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build --debug --no-bundle --ci
 ```
+
+STAGE-03 第一切片新增验证：
+
+```bash
+pnpm check
+pnpm build
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml favorites::tests
+```
+
+Browser smoke：Favorites seed sample catalog -> save favorite with note/tags -> edit saved favorite metadata -> edit same favorite from Discover detail drawer；1280px 与 390px viewport 均无水平溢出。Console error 仅剩已知 `favicon.ico` 404 静态资源噪声。
 
 ## 关联文档
 

@@ -9,7 +9,7 @@ import {
 import { loadActivity } from '$lib/stores/activity.svelte';
 import type { AppError, CatalogState, FavoriteRecord, FavoritesState } from '$lib/types/ipc';
 
-type FavoriteDraft = {
+export type FavoriteDraft = {
   note: string;
   tagsText: string;
 };
@@ -118,6 +118,16 @@ export function setFavoriteDraft(itemId: string, patch: Partial<FavoriteDraft>):
     ...current,
     ...patch
   };
+}
+
+export function favoriteDraftForItem(itemId: string): FavoriteDraft {
+  const favorite = favoriteForItem(itemId);
+  return (
+    favoritesStore.drafts[itemId] ?? {
+      note: favorite?.note ?? '',
+      tagsText: favorite?.tags.join(', ') ?? ''
+    }
+  );
 }
 
 export function favoriteForItem(itemId: string): FavoriteRecord | undefined {

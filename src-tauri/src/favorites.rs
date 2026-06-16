@@ -293,6 +293,39 @@ mod tests {
     }
 
     #[test]
+    fn favorite_note_and_tags_survive_database_reopen() {
+        let path = storage::test_database_path("favorites-reopen");
+        let item_id = {
+            let conn = storage::open_database(&path).expect("test database should open");
+            let catalog_state = catalog::seed_sample_catalog(&conn).expect("catalog should seed");
+            let item_id = catalog_state.items[0].id.clone();
+
+            upsert_favorite(
+                &conn,
+                FavoriteUpsertRequest {
+                    item_id: item_id.clone(),
+                    note: Some("Review during weekly source audit".to_string()),
+                    tags: Some(vec!["audit".to_string(), "local-first".to_string()]),
+                },
+            )
+            .expect("favorite should save");
+
+            item_id
+        };
+
+        let conn = storage::open_database(&path).expect("test database should reopen");
+        let state = list_favorites(&conn).expect("favorites should load after reopen");
+        let favorite = state
+            .favorites
+            .iter()
+            .find(|favorite| favorite.item.id == item_id)
+            .expect("favorite should persist");
+
+        assert_eq!(favorite.note, "Review during weekly source audit");
+        assert_eq!(favorite.tags, vec!["audit", "local-first"]);
+    }
+
+    #[test]
     fn favorite_note_rejects_secret_like_values() {
         let path = storage::test_database_path("favorites-secret-note");
         let conn = storage::open_database(&path).expect("test database should open");

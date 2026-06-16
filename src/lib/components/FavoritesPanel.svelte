@@ -2,6 +2,7 @@
   import { Bookmark, Database, Save, Trash2 } from '@lucide/svelte';
   import StatusBadge from '$lib/components/StatusBadge.svelte';
   import {
+    favoriteDraftForItem,
     favoriteForItem,
     favoritesStore,
     loadFavoritesWorkspace,
@@ -17,11 +18,11 @@
   });
 
   function draftNote(item: CatalogItemRecord): string {
-    return favoritesStore.drafts[item.id]?.note ?? favoriteForItem(item.id)?.note ?? '';
+    return favoriteDraftForItem(item.id).note;
   }
 
   function draftTags(item: CatalogItemRecord): string {
-    return favoritesStore.drafts[item.id]?.tagsText ?? favoriteForItem(item.id)?.tags.join(', ') ?? '';
+    return favoriteDraftForItem(item.id).tagsText;
   }
 </script>
 
@@ -71,11 +72,12 @@
         <div class="empty-row">No catalog items available.</div>
       {:else}
         {#each favoritesStore.catalog.items as item (item.id)}
+          {@const favorite = favoriteForItem(item.id)}
           <article class="catalog-row">
             <div class="item-main">
               <div class="title-row">
                 <h3>{item.name}</h3>
-                <StatusBadge status={favoriteForItem(item.id) ? 'ok' : 'manualOnly'} />
+                <StatusBadge status={favorite ? 'ok' : 'manualOnly'} />
               </div>
               <p>{item.summary}</p>
               <div class="meta-row">
@@ -88,11 +90,13 @@
             <div class="favorite-form">
               <label>
                 <span>Note</span>
-                <input
+                <textarea
                   value={draftNote(item)}
                   placeholder="Short local note"
+                  maxlength="240"
+                  rows="2"
                   oninput={(event) => setFavoriteDraft(item.id, { note: event.currentTarget.value })}
-                />
+                ></textarea>
               </label>
               <label>
                 <span>Tags</span>
@@ -104,11 +108,16 @@
               </label>
               <div class="row-actions">
                 <button type="button" onclick={() => saveFavorite(item.id)} disabled={favoritesStore.saving}>
-                  <Bookmark size={16} aria-hidden="true" />
-                  Favorite
+                  {#if favorite}
+                    <Save size={16} aria-hidden="true" />
+                    Save changes
+                  {:else}
+                    <Bookmark size={16} aria-hidden="true" />
+                    Favorite
+                  {/if}
                 </button>
-                {#if favoriteForItem(item.id)}
-                  <button type="button" onclick={() => removeFavorite(favoriteForItem(item.id)!)} disabled={favoritesStore.saving}>
+                {#if favorite}
+                  <button type="button" onclick={() => removeFavorite(favorite)} disabled={favoritesStore.saving}>
                     <Trash2 size={16} aria-hidden="true" />
                     Remove
                   </button>
@@ -128,9 +137,53 @@
       {#if favoritesStore.favorites.favorites.length === 0}
         <div class="empty-inline">No favorites saved.</div>
       {:else}
-        <div class="chips">
+        <div class="saved-favorites">
           {#each favoritesStore.favorites.favorites as favorite (favorite.item.id)}
-            <code>{favorite.item.name} · {favorite.tags.join(', ') || 'untagged'}</code>
+            <article class="saved-row">
+              <div class="item-main">
+                <div class="title-row">
+                  <h3>{favorite.item.name}</h3>
+                  <StatusBadge status="ok" />
+                </div>
+                <p>{favorite.item.summary}</p>
+                <div class="meta-row">
+                  <code>{favorite.item.itemType}</code>
+                  <span>{favorite.item.sourceLabel}</span>
+                  <span>Updated {new Date(favorite.updatedAt).toLocaleString()}</span>
+                </div>
+              </div>
+
+              <div class="favorite-form compact">
+                <label>
+                  <span>Note</span>
+                  <textarea
+                    value={draftNote(favorite.item)}
+                    placeholder="Short local note"
+                    maxlength="240"
+                    rows="2"
+                    oninput={(event) => setFavoriteDraft(favorite.item.id, { note: event.currentTarget.value })}
+                  ></textarea>
+                </label>
+                <label>
+                  <span>Tags</span>
+                  <input
+                    value={draftTags(favorite.item)}
+                    placeholder="sample, review"
+                    oninput={(event) => setFavoriteDraft(favorite.item.id, { tagsText: event.currentTarget.value })}
+                  />
+                </label>
+                <div class="row-actions">
+                  <button type="button" onclick={() => saveFavorite(favorite.item.id)} disabled={favoritesStore.saving}>
+                    <Save size={16} aria-hidden="true" />
+                    Save metadata
+                  </button>
+                  <button type="button" onclick={() => removeFavorite(favorite)} disabled={favoritesStore.saving}>
+                    <Trash2 size={16} aria-hidden="true" />
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </article>
           {/each}
         </div>
       {/if}
@@ -148,8 +201,7 @@
   .title-row,
   .row-actions,
   .meta-row,
-  .panel-title,
-  .chips {
+  .panel-title {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -257,7 +309,8 @@
     font-size: 13px;
   }
 
-  input {
+  input,
+  textarea {
     min-height: 34px;
     min-width: 0;
     padding: 0 10px;
@@ -266,6 +319,12 @@
     background: #ffffff;
     color: var(--color-text);
     font: inherit;
+  }
+
+  textarea {
+    min-height: 58px;
+    padding: 8px 10px;
+    resize: vertical;
   }
 
   button {
@@ -304,8 +363,30 @@
     padding: 16px;
   }
 
-  .chips {
-    flex-wrap: wrap;
+  .saved-favorites {
+    display: grid;
+    gap: 0;
+  }
+
+  .saved-row {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) minmax(320px, 0.9fr);
+    gap: 14px;
+    padding: 14px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .saved-row:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .saved-row:last-child {
+    padding-bottom: 0;
+  }
+
+  .favorite-form.compact {
+    gap: 8px;
   }
 
   .panel,
@@ -327,7 +408,8 @@
 
   @media (max-width: 1200px) {
     .summary-grid,
-    .catalog-row {
+    .catalog-row,
+    .saved-row {
       grid-template-columns: 1fr;
     }
   }

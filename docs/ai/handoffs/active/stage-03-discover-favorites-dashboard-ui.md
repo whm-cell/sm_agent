@@ -2,8 +2,8 @@
 
 更新时间：2026-06-16
 阶段：STAGE-03
-任务：discover-favorites-dashboard-ui-start
-状态：已启动
+任务：favorites-note-tags-editing-loop
+状态：进行中
 
 ## 需求与工作流标识
 
@@ -21,15 +21,21 @@
 - STAGE-02 已完成 source adapters、cached search/get、detail panel、favorite/remove bridge、favorite/source-kind/metadata-key filters、updated sort 和 network source Refresh entry。
 - Favorites backend 已有 `favorites_list/favorites_upsert/favorites_delete` typed commands，支持 note/tags 字段。
 - Browser preview 已能 seed sample catalog 并演示 favorite 保存/移除；真实持久化仍以 Tauri runtime backend command 为准。
+- STAGE-03 第一切片已完成：Favorites saved list 可编辑 note/tags，Discover detail drawer 可编辑同一 favorite metadata，二者通过 store draft/action 共享保存路径。
+- Rust 已新增 reopen persistence fixture，覆盖保存 favorite note/tags 后关闭并重新打开 SQLite 仍可读取。
 
 ## 修改文件
 
 - 本 handoff 初始化文件：`docs/ai/handoffs/active/stage-03-discover-favorites-dashboard-ui.md`
 - 当前阶段 status：`docs/ai/status/stage-03-discover-favorites-dashboard-ui.md`
+- Store：`src/lib/stores/favorites.svelte.ts`
+- UI：`src/lib/components/FavoritesPanel.svelte`、`src/lib/components/SourcesPanel.svelte`
+- Test：`src-tauri/src/favorites.rs`
 
 ## 关键实现决策
 
 - STAGE-03 从 Favorites 备注/标签编辑闭环开始，不先铺开 FTS/ranking、JobRunner 或 AI explain。
+- Favorites note/tags 编辑复用现有 `favorites_upsert` typed command，不新增前端 direct backend invocation，也不引入新的 Tauri capability。
 - Favorites JSON 导入导出必须走 typed backend boundary，不让 frontend 任意读写文件。
 - Dashboard 先串本地缓存摘要，不引入外部网络请求。
 
@@ -37,6 +43,8 @@
 
 - 复用 STAGE-02 的 typed command/store/component 分层。
 - 继续用 Rust persistence tests 覆盖数据语义，用 Playwright smoke 覆盖桌面/窄屏 UI。
+- `favoriteDraftForItem` 作为前端统一 draft 读取点，可同时服务 Favorites 页和 Discover detail drawer。
+- Playwright smoke 已验证 Favorites seed/save/edit、Discover detail edit 反向同步、1280px/390px 无水平溢出；console error 仅 `favicon.ico` 404 噪声。
 
 ## 已验证无效的路线
 
@@ -45,14 +53,13 @@
 
 ## 尚未尝试但建议的路线
 
-1. 读 `src-tauri/src/favorites.rs`、`src/lib/stores/favorites.svelte.ts`、`src/lib/components/FavoritesPanel.svelte` 和 `SourcesPanel.svelte`，确认 note/tags 当前能力边界。
-2. 先做一个小闭环：Favorites 备注/标签编辑从列表和详情都能保存，并用 Rust persistence test + Playwright smoke 验证。
-3. 再设计 Favorites JSON 导入导出 typed backend boundary；不要让 frontend 直接任意读写文件。
-4. 最后串 Dashboard 本地缓存摘要，展示 sources/catalog/favorites/activity 的当前状态。
+1. 设计 Favorites JSON 导入导出 typed backend boundary；不要让 frontend 直接任意读写文件。
+2. 明确导入时的 validation、dedupe、redaction、side-effect class、Activity 事件和 conflict 策略。
+3. 再串 Dashboard 本地缓存摘要，展示 sources/catalog/favorites/activity 的当前状态。
+4. Detail 信息密度增强可与 Dashboard 分开做，避免把 metadata 展示和 import/export 绑定在同一切片。
 
 ## 当前未完成项
 
-- Favorites 备注/标签编辑闭环。
 - Favorites JSON 导入导出。
 - Dashboard 本地缓存摘要串联。
 - Detail 信息密度增强。
@@ -74,6 +81,15 @@ pnpm tauri build --debug --no-bundle --ci
 
 UI 改动后继续跑 Playwright smoke，至少覆盖 1280px 和 390px viewport，无水平溢出，无 Svelte runtime console error。
 
+已验证本切片：
+
+```bash
+pnpm check
+pnpm build
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml favorites::tests
+```
+
 ## 下一位 Agent 的第一步动作
 
-开始 `REQ-004 / WS-04 / STAGE-03` 第一切片：优先实现 Favorites 备注/标签编辑闭环，并保持现有 typed IPC、backend-owned SQLite 和 frontend no-external-fetch 边界。
+继续 `REQ-004 / WS-04 / STAGE-03`：优先设计并实现 Favorites JSON 导入导出的 typed backend boundary，并保持现有 typed IPC、backend-owned SQLite 和 frontend no-external-fetch 边界。

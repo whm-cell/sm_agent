@@ -3,11 +3,13 @@
   import { onMount } from 'svelte';
   import StatusBadge from '$lib/components/StatusBadge.svelte';
   import {
+    favoriteDraftForItem,
     favoriteForItem,
     favoritesStore,
     loadFavorites,
     removeFavorite,
-    saveFavorite
+    saveFavorite,
+    setFavoriteDraft
   } from '$lib/stores/favorites.svelte';
   import {
     catalogItemTypeLabel,
@@ -76,6 +78,14 @@
       case 'updatedAt':
         return 'Updated';
     }
+  }
+
+  function draftNote(itemId: string): string {
+    return favoriteDraftForItem(itemId).note;
+  }
+
+  function draftTags(itemId: string): string {
+    return favoriteDraftForItem(itemId).tagsText;
   }
 </script>
 
@@ -463,18 +473,49 @@
               </div>
             </dl>
 
-            <div class="detail-actions">
-              {#if favorite}
-                <button type="button" onclick={() => removeFavorite(favorite)} disabled={favoritesStore.saving}>
-                  <Trash2 size={16} aria-hidden="true" />
-                  Remove favorite
-                </button>
-              {:else}
+            <div class="favorite-editor" aria-label="Favorite metadata editor">
+              <div class="panel-title">
+                <Save size={16} aria-hidden="true" />
+                <h4>Favorite Metadata</h4>
+              </div>
+
+              <label>
+                <span>Note</span>
+                <textarea
+                  value={draftNote(detail.id)}
+                  maxlength="240"
+                  rows="3"
+                  placeholder="Short local note"
+                  oninput={(event) => setFavoriteDraft(detail.id, { note: event.currentTarget.value })}
+                ></textarea>
+              </label>
+
+              <label>
+                <span>Tags</span>
+                <input
+                  value={draftTags(detail.id)}
+                  placeholder="sample, review"
+                  oninput={(event) => setFavoriteDraft(detail.id, { tagsText: event.currentTarget.value })}
+                />
+              </label>
+
+              <div class="detail-actions">
                 <button type="button" onclick={() => saveFavorite(detail.id)} disabled={favoritesStore.saving}>
-                  <Bookmark size={16} aria-hidden="true" />
-                  Save favorite
+                  {#if favorite}
+                    <Save size={16} aria-hidden="true" />
+                    Save metadata
+                  {:else}
+                    <Bookmark size={16} aria-hidden="true" />
+                    Save favorite
+                  {/if}
                 </button>
-              {/if}
+                {#if favorite}
+                  <button type="button" onclick={() => removeFavorite(favorite)} disabled={favoritesStore.saving}>
+                    <Trash2 size={16} aria-hidden="true" />
+                    Remove favorite
+                  </button>
+                {/if}
+              </div>
             </div>
           {/if}
         </aside>
@@ -513,6 +554,7 @@
 
   h2,
   h3,
+  h4,
   p {
     margin: 0;
   }
@@ -633,7 +675,8 @@
   }
 
   input,
-  select {
+  select,
+  textarea {
     min-height: 34px;
     min-width: 0;
     border: 1px solid var(--color-border);
@@ -644,8 +687,16 @@
   }
 
   input:not([type='checkbox']),
-  select {
+  select,
+  textarea {
     padding: 0 10px;
+  }
+
+  textarea {
+    min-height: 72px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    resize: vertical;
   }
 
   input[type='checkbox'] {
@@ -805,6 +856,19 @@
 
   .detail-actions {
     justify-content: flex-start;
+  }
+
+  .favorite-editor {
+    display: grid;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .favorite-editor h4 {
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 700;
   }
 
   .sync-summary {
