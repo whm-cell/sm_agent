@@ -323,6 +323,7 @@ export type AiExplainMaterialRequest = {
 
 export type AiExplainRequest = {
   itemId: string;
+  allowProviderCall?: boolean;
 };
 
 export type AiExplanationGetRequest = {

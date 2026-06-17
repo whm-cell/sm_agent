@@ -1,18 +1,25 @@
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use reqwest::blocking::Client;
+use reqwest::header::CONTENT_TYPE;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Manager};
 
 use crate::error::AppError;
+use crate::network::validate_https_network_url;
 use crate::settings::SecretStatus;
 
 const CREDENTIALS_SCHEMA_VERSION: &str = "mcp_skills_browser.ai_credentials.v1";
 const CREDENTIALS_FILE_NAME: &str = "credentials.json";
 const CREDENTIALS_PATH_ENV: &str = "MCP_SKILLS_BROWSER_AI_CREDENTIALS_PATH";
 const MAX_API_KEY_CHARS: usize = 4096;
+const PROVIDER_HTTP_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_PROVIDER_RESPONSE_BYTES: u64 = 64 * 1024;
+const MAX_PROVIDER_PROMPT_CHARS: usize = 12_000;
 
 pub const ZAI_GLM_4_7_FLASHX_PROFILE_ID: &str = "z-ai-glm-4.7-flashx";
 pub const ZAI_CODING_GLM_4_7_PROFILE_ID: &str = "z-ai-coding-glm-4.7";
@@ -95,6 +102,66 @@ pub struct AiProviderStatusState {
 pub struct ResolvedApiKey {
     pub key: String,
     pub source: AiProviderKeySourceKind,
+}
+
+#[derive(Clone)]
+pub struct AiProviderHttpRequest {
+    pub url: String,
+    pub api_key: String,
+    pub body: Value,
+    pub timeout: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiProviderHttpResponse {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiProviderCompletionResult {
+    pub provider_ref: String,
+    pub content: String,
+}
+
+pub trait AiProviderTransport {
+    fn post_chat_completion(
+        &self,
+        request: AiProviderHttpRequest,
+    ) -> Result<AiProviderHttpResponse, AppError>;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ReqwestAiProviderTransport;
+
+impl AiProviderTransport for ReqwestAiProviderTransport {
+    fn post_chat_completion(
+        &self,
+        request: AiProviderHttpRequest,
+    ) -> Result<AiProviderHttpResponse, AppError> {
+        let body = serde_json::to_vec(&request.body)
+            .map_err(|_| AppError::network("AI provider request could not be serialized."))?;
+        let client = Client::builder()
+            .timeout(request.timeout)
+            .build()
+            .map_err(|_| AppError::network("AI provider client could not be initialized."))?;
+        let mut response = client
+            .post(&request.url)
+            .bearer_auth(request.api_key)
+            .header(CONTENT_TYPE, "application/json")
+            .body(body)
+            .send()
+            .map_err(|_| AppError::network("AI provider request could not be completed."))?;
+        let status = response.status().as_u16();
+        let mut body = Vec::new();
+        response
+            .by_ref()
+            .take(MAX_PROVIDER_RESPONSE_BYTES + 1)
+            .read_to_end(&mut body)
+            .map_err(|_| AppError::network("AI provider response could not be read."))?;
+
+        Ok(AiProviderHttpResponse { status, body })
+    }
 }
 
 pub fn provider_status(app: &AppHandle) -> Result<AiProviderStatusState, AppError> {
@@ -191,6 +258,52 @@ pub fn profile_by_id(profile_id: &str) -> Result<AiProviderProfile, AppError> {
         .into_iter()
         .find(|profile| profile.id == profile_id)
         .ok_or_else(|| AppError::validation("Unknown AI provider profile."))
+}
+
+pub fn provider_ref(profile: &AiProviderProfile) -> String {
+    format!("z-ai-openai-compatible:{}", profile.id)
+}
+
+pub fn complete_chat_with_transport(
+    transport: &dyn AiProviderTransport,
+    profile: &AiProviderProfile,
+    api_key: &str,
+    system_instruction: &str,
+    user_content: &str,
+) -> Result<AiProviderCompletionResult, AppError> {
+    let validated_url = validate_https_network_url(profile.chat_completions_url)?;
+    let response = transport.post_chat_completion(AiProviderHttpRequest {
+        url: validated_url.url,
+        api_key: api_key.to_string(),
+        body: chat_completion_body(profile, system_instruction, user_content),
+        timeout: PROVIDER_HTTP_TIMEOUT,
+    })?;
+
+    if response.body.len() as u64 > MAX_PROVIDER_RESPONSE_BYTES {
+        return Err(AppError::network("AI provider response is too large."));
+    }
+    if !(200..=299).contains(&response.status) {
+        return Err(AppError::network(
+            "AI provider returned an unsupported HTTP status.",
+        ));
+    }
+
+    let payload: Value = serde_json::from_slice(&response.body)
+        .map_err(|_| AppError::network("AI provider response could not be parsed."))?;
+    let content = payload
+        .get("choices")
+        .and_then(Value::as_array)
+        .and_then(|choices| choices.first())
+        .and_then(|choice| choice.get("message"))
+        .and_then(|message| message.get("content"))
+        .and_then(Value::as_str)
+        .filter(|content| !content.trim().is_empty())
+        .ok_or_else(|| AppError::network("AI provider response did not include mapped content."))?;
+
+    Ok(AiProviderCompletionResult {
+        provider_ref: provider_ref(profile),
+        content: content.to_string(),
+    })
 }
 
 pub fn default_credentials_path(app: &AppHandle) -> Result<PathBuf, AppError> {
@@ -417,6 +530,33 @@ fn safe_file_name(path: &Path) -> String {
         .to_string()
 }
 
+fn chat_completion_body(
+    profile: &AiProviderProfile,
+    system_instruction: &str,
+    user_content: &str,
+) -> Value {
+    json!({
+        "model": profile.model,
+        "stream": false,
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "messages": [
+            {
+                "role": "system",
+                "content": bounded_provider_text(system_instruction)
+            },
+            {
+                "role": "user",
+                "content": bounded_provider_text(user_content)
+            }
+        ]
+    })
+}
+
+fn bounded_provider_text(value: &str) -> String {
+    value.chars().take(MAX_PROVIDER_PROMPT_CHARS).collect()
+}
+
 fn non_empty_env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
@@ -432,6 +572,7 @@ fn workstream_ids() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
 
     fn test_credentials_path(name: &str) -> PathBuf {
         let unique = std::time::SystemTime::now()
@@ -450,6 +591,43 @@ mod tests {
         }
     }
 
+    struct FakeProviderTransport {
+        response: AiProviderHttpResponse,
+        captured: RefCell<Option<AiProviderHttpRequest>>,
+    }
+
+    impl FakeProviderTransport {
+        fn new(response_body: Value) -> Self {
+            Self {
+                response: AiProviderHttpResponse {
+                    status: 200,
+                    body: response_body.to_string().into_bytes(),
+                },
+                captured: RefCell::new(None),
+            }
+        }
+
+        fn with_status(status: u16, body: &str) -> Self {
+            Self {
+                response: AiProviderHttpResponse {
+                    status,
+                    body: body.as_bytes().to_vec(),
+                },
+                captured: RefCell::new(None),
+            }
+        }
+    }
+
+    impl AiProviderTransport for FakeProviderTransport {
+        fn post_chat_completion(
+            &self,
+            request: AiProviderHttpRequest,
+        ) -> Result<AiProviderHttpResponse, AppError> {
+            self.captured.replace(Some(request));
+            Ok(self.response.clone())
+        }
+    }
+
     #[test]
     fn built_in_profiles_match_zai_openai_compatible_endpoints() {
         let profiles = built_in_profiles();
@@ -462,6 +640,75 @@ mod tests {
         assert_eq!(profiles[0].model, ZAI_CODING_GLM_4_7_MODEL);
         assert_eq!(profiles[1].id, ZAI_GLM_4_7_FLASHX_PROFILE_ID);
         assert_eq!(profiles[1].model, ZAI_GLM_4_7_FLASHX_MODEL);
+    }
+
+    #[test]
+    fn provider_chat_completion_builds_openai_compatible_request_and_maps_content() {
+        let profile = test_profile();
+        let content = json!({
+            "overview": "mapped provider content"
+        })
+        .to_string();
+        let transport = FakeProviderTransport::new(json!({
+            "id": "raw-response-id-not-saved",
+            "choices": [
+                {
+                    "message": {
+                        "content": content
+                    }
+                }
+            ]
+        }));
+
+        let result = complete_chat_with_transport(
+            &transport,
+            &profile,
+            "test-api-key",
+            "system instruction",
+            "user material",
+        )
+        .expect("provider completion should map content");
+        let captured = transport
+            .captured
+            .borrow()
+            .clone()
+            .expect("request should be captured");
+
+        assert_eq!(result.provider_ref, provider_ref(&profile));
+        assert_eq!(result.content, content);
+        assert_eq!(captured.url, profile.chat_completions_url);
+        assert_eq!(captured.api_key, "test-api-key");
+        assert_eq!(captured.body["model"], profile.model);
+        assert_eq!(captured.body["stream"], false);
+        assert_eq!(captured.body["messages"][0]["role"], "system");
+        assert_eq!(captured.body["messages"][1]["role"], "user");
+        assert!(captured.body["messages"][1]["content"]
+            .as_str()
+            .expect("user content should be a string")
+            .contains("user material"));
+    }
+
+    #[test]
+    fn provider_chat_completion_errors_do_not_expose_raw_body_or_key() {
+        let profile = test_profile();
+        let transport = FakeProviderTransport::with_status(
+            429,
+            "raw provider body with Authorization bearer test-api-key",
+        );
+
+        let error = complete_chat_with_transport(
+            &transport,
+            &profile,
+            "test-api-key",
+            "system instruction",
+            "user material",
+        )
+        .expect_err("bad provider status should fail closed");
+        let serialized = serde_json::to_string(&error).expect("error should serialize");
+
+        assert_eq!(error.code, "NETWORK_ERROR");
+        assert!(!serialized.contains("test-api-key"));
+        assert!(!serialized.contains("raw provider body"));
     }
 
     #[test]

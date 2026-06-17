@@ -66,8 +66,12 @@ PRD 要求完成 MVP 中最容易产生安全边界问题的能力：AI 解释�
 - 已完成 provider-free metadata material boundary：`ai_explain_material(item_id)` 只读取本地 catalog/settings/latest health/version rows，返回 redacted material、static prompt boundary、risk hints 和 redaction report。
 - 已完成 material-only local explanation persistence：`ai_explain(item_id)` 在 `ai_explain_enabled=true` 时保存 provider-free structured explanation、写入 `explanations` / `activity_jobs` / Activity safe log；`ai_explanation_get(item_id)` 读取最近解释。
 - 已完成 rdiag-style AI provider key source bridge：`ai_provider_status`、`ai_provider_key_set`、`ai_provider_key_unset` 支持 Z.ai provider profiles、`ZAI_API_KEY` env-first、本地 `credentials.json` fallback、Settings key source UI 和 provider boundary materialOnly 状态；不返回 secret value，不触发真实 provider 调用。
+- 已完成 MVP acceptance checklist 骨架：`docs/ai/status/mvp-acceptance-checklist.md` 覆盖 `REQ-001..006 / WS-01..06` 的通过、部分通过和待通过状态。
+- 已完成 fake provider call gate：`ai_explain(item_id, allowProviderCall=true)` 要求 AI explain enabled、Network enabled 和 provider key configured，成功时可通过本地 fake adapter 保存 provider ref `fake-provider-local` 的 mapped explanation；不发送真实外部 HTTP，不保存 raw provider payload。
+- 已完成真实 provider adapter skeleton：Tauri command 在显式 gate 满足时解析 key，调用 Z.ai/OpenAI-compatible chat-completions endpoint，返回 `network` side-effect，保存 provider ref `z-ai-openai-compatible:<profile>` 的 mapped safe report；fake transport fixtures 覆盖 request shape、response mapping、错误脱敏和 raw provider payload 不落库。
+- 已完成 provider UX/offline gate polish：Discover detail 显示 provider gate readiness、disabled/missing key/network disabled 说明、key source token 和最后一次 side-effect；browser preview 明确使用 fake provider fallback。
 - 已完成最小风险展示：Discover detail 显示 safe preview 和最近 explanation，Dashboard 汇总 saved explanation risk counts。
-- 尚未完成真实 provider 调用、MVP 总体验收 checklist 和路线图收口。
+- 尚未完成真实 provider live/offline command smoke、MVP release-candidate smoke 和路线图收口。
 
 ## 关联工作流
 

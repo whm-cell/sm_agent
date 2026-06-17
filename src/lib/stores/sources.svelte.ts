@@ -24,6 +24,7 @@ import type {
   CatalogItemType,
   CatalogSearchRequest,
   CatalogState,
+  SideEffectClass,
   SourceCreateRequest,
   SourceKind,
   SourceRecord,
@@ -58,6 +59,7 @@ type SourcesStoreState = {
   aiMaterial?: AiExplainMaterialState;
   aiExplanation?: AiExplanationState;
   aiExplainRun?: AiExplainRunState;
+  aiExplainSideEffect?: SideEffectClass;
   syncState?: SourceSyncState;
   edits: Record<string, SourceEditDraft>;
   createDraft: SourceCreateDraft;
@@ -174,6 +176,7 @@ export async function loadCatalogDetail(itemId: string): Promise<void> {
     sourcesStore.aiMaterial = undefined;
     sourcesStore.aiExplanation = undefined;
     sourcesStore.aiExplainRun = undefined;
+    sourcesStore.aiExplainSideEffect = undefined;
     sourcesStore.source = commandSource();
     await loadAiExplanation(itemId);
   } catch (error) {
@@ -208,13 +211,17 @@ export async function loadAiExplanation(itemId: string): Promise<void> {
   }
 }
 
-export async function generateAiExplanation(itemId: string): Promise<void> {
+export async function generateAiExplanation(
+  itemId: string,
+  options: { allowProviderCall?: boolean } = {}
+): Promise<void> {
   sourcesStore.aiExplainLoading = true;
   sourcesStore.error = undefined;
 
   try {
-    const response = await aiExplain({ itemId });
+    const response = await aiExplain({ itemId, allowProviderCall: options.allowProviderCall });
     sourcesStore.aiExplainRun = response.data;
+    sourcesStore.aiExplainSideEffect = response.sideEffect;
     sourcesStore.aiMaterial = response.data.material;
     sourcesStore.aiExplanation = {
       requirementIds: response.data.requirementIds,
@@ -236,6 +243,7 @@ export function closeCatalogDetail(): void {
   sourcesStore.aiMaterial = undefined;
   sourcesStore.aiExplanation = undefined;
   sourcesStore.aiExplainRun = undefined;
+  sourcesStore.aiExplainSideEffect = undefined;
 }
 
 export async function createSource(): Promise<void> {

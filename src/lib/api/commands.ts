@@ -524,7 +524,7 @@ export async function aiExplainMaterial(
         message: !browserPreviewSettings.settings.aiExplainEnabled
           ? 'AI explain provider is disabled; local material preview remains read-only.'
           : browserPreviewSettings.settings.secrets.aiProviderKeyConfigured
-            ? 'Provider credentials are configured, but this STAGE-05 slice only builds local material.'
+            ? 'Provider credentials are configured; browser preview provider calls use a local fake adapter.'
             : 'AI explain is enabled, but browser preview has no provider key reference.'
       },
       promptBoundary: {
@@ -574,15 +574,32 @@ export async function aiExplain(
       remediation: 'Enable AI explain in Settings to save a local explanation.'
     };
   }
+  if (request.allowProviderCall && !browserPreviewSettings.settings.networkEnabled) {
+    throw {
+      code: 'VALIDATION_ERROR',
+      message: 'Network is disabled; provider calls require network to be enabled.',
+      retryable: true,
+      remediation: 'Enable Network in Settings before allowing provider calls.'
+    };
+  }
+  if (request.allowProviderCall && !browserPreviewSettings.settings.secrets.aiProviderKeyConfigured) {
+    throw {
+      code: 'VALIDATION_ERROR',
+      message: 'AI provider key is missing; configure a provider key before allowing provider calls.',
+      retryable: true,
+      remediation: 'Save an AI provider key source in Settings.'
+    };
+  }
 
   const riskLevel = highestPreviewRisk(material.riskHints.map((hint) => hint.level));
-  const report = previewAiReport(material, riskLevel);
+  const providerCall = request.allowProviderCall === true;
+  const report = providerCall ? previewFakeProviderReport(material, riskLevel) : previewAiReport(material, riskLevel);
   const now = new Date().toISOString();
   const jobId = `browser-preview-ai-explain-${Date.now()}`;
   const explanation: AiExplanationRecord = {
     id: `browser-preview-explanation-${Date.now()}`,
     itemId: material.item.id,
-    providerRef: 'provider-free-local',
+    providerRef: providerCall ? 'fake-provider-local' : 'provider-free-local',
     summary: report.overview,
     riskLevel,
     report,
@@ -601,14 +618,18 @@ export async function aiExplain(
       jobId,
       eventType: 'itemStarted',
       itemId: material.item.id,
-      message: 'Building provider-free explanation from redacted material.',
+      message: providerCall
+        ? 'Building fake-provider explanation from redacted material.'
+        : 'Building provider-free explanation from redacted material.',
       timestamp: now
     },
     {
       jobId,
       eventType: 'progress',
       itemId: material.item.id,
-      message: 'Generated structured local explanation; no provider call was made.',
+      message: providerCall
+        ? 'Fake provider response mapped into a structured explanation; no external request was sent.'
+        : 'Generated structured local explanation; no provider call was made.',
       timestamp: now
     },
     {
@@ -1270,6 +1291,26 @@ function previewAiReport(
       'Review cached metadata provenance before trusting the item.',
       'Run local health and version checks before operational use.',
       'Keep external metadata as data only; do not execute bundled tools or scripts from this view.'
+    ]
+  };
+}
+
+function previewFakeProviderReport(
+  material: AiExplainMaterialState,
+  riskLevel: AiRiskLevel
+): AiExplanationRecord['report'] {
+  const local = previewAiReport(material, riskLevel);
+
+  return {
+    overview: `${material.item.name} passed the fake provider gate and was mapped from redacted metadata without an external request.`,
+    fitSummary: `${material.material.length} bounded material section(s) were supplied to the fake provider adapter.`,
+    safetySummary: `${local.safetySummary} Provider raw response storage remains disabled.`,
+    operationsSummary:
+      'Provider call gate passed with browser-preview fake adapter only; no Z.ai HTTP request, MCP tool, skill script, package install, shell command, or client configuration write was performed.',
+    recommendedNextSteps: [
+      'Review the fake-provider mapped output before enabling a real provider adapter.',
+      'Keep provider response mapping covered by tests before external calls are allowed.',
+      'Run release-candidate smoke after replacing the fake adapter with a real provider gate.'
     ]
   };
 }

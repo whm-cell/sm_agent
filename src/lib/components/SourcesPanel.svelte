@@ -26,6 +26,7 @@
     saveFavorite,
     setFavoriteDraft
   } from '$lib/stores/favorites.svelte';
+  import { loadSettings, settingsStore } from '$lib/stores/settings.svelte';
   import {
     catalogItemTypeLabel,
     catalogViewItems,
@@ -47,7 +48,7 @@
     syncSource,
     updateCreateKind
   } from '$lib/stores/sources.svelte';
-  import type { CatalogItemType, SourceKind } from '$lib/types/ipc';
+  import type { AiProviderBoundaryState, CatalogItemType, SourceKind } from '$lib/types/ipc';
   import type { CatalogSortKey } from '$lib/stores/sources.svelte';
 
   const sourceKinds: SourceKind[] = [
@@ -65,6 +66,7 @@
     void loadSources();
     void searchCatalog();
     void loadFavorites();
+    void loadSettings();
   });
 
   function handleWindowKeydown(event: KeyboardEvent): void {
@@ -107,6 +109,56 @@
 
   function detailSummaryLabel(itemType: CatalogItemType): string {
     return itemType === 'agentSkill' ? 'Skill Summary' : 'Capability Summary';
+  }
+
+  function providerGateLabel(): string {
+    if (!settingsStore.state || !settingsStore.providerStatus) {
+      return 'Loading provider gate';
+    }
+    if (!settingsStore.state.settings.aiExplainEnabled) {
+      return 'AI explain disabled';
+    }
+    if (!settingsStore.state.settings.networkEnabled) {
+      return 'Network disabled';
+    }
+    if (!settingsStore.providerStatus.key.configured) {
+      return 'Provider key missing';
+    }
+    return sourcesStore.source === 'tauri' ? 'Real provider ready' : 'Fake provider preview ready';
+  }
+
+  function providerGateDetail(): string {
+    if (!settingsStore.state || !settingsStore.providerStatus) {
+      return 'Settings and provider key status are still loading.';
+    }
+    if (!settingsStore.state.settings.aiExplainEnabled) {
+      return 'Enable AI explain in Settings before saving explanations.';
+    }
+    if (!settingsStore.state.settings.networkEnabled) {
+      return 'Enable Network in Settings before provider calls are allowed.';
+    }
+    if (!settingsStore.providerStatus.key.configured) {
+      return 'Save a provider key source in Settings before provider calls are allowed.';
+    }
+    return sourcesStore.source === 'tauri'
+      ? `Calls ${settingsStore.providerStatus.activeProfile.vendor} through ${settingsStore.providerStatus.activeProfile.id}; raw provider payload is mapped before storage.`
+      : 'Browser preview uses a local fake provider adapter and never sends an external request.';
+  }
+
+  function providerGateReady(): boolean {
+    return (
+      settingsStore.state?.settings.aiExplainEnabled === true &&
+      settingsStore.state?.settings.networkEnabled === true &&
+      settingsStore.providerStatus?.key.configured === true
+    );
+  }
+
+  function providerModeLabel(): string {
+    return sourcesStore.source === 'tauri' ? 'Generate provider explanation' : 'Generate fake provider explanation';
+  }
+
+  function materialProviderState(): AiProviderBoundaryState | 'unknown' {
+    return sourcesStore.aiMaterial?.provider.state ?? 'unknown';
   }
 </script>
 
@@ -574,10 +626,39 @@
                   <Sparkles size={16} aria-hidden="true" />
                   Generate local explanation
                 </button>
+                <button
+                  type="button"
+                  onclick={() => generateAiExplanation(detail.id, { allowProviderCall: true })}
+                  disabled={sourcesStore.aiExplainLoading || !providerGateReady()}
+                >
+                  <Sparkles size={16} aria-hidden="true" />
+                  {providerModeLabel()}
+                </button>
+              </div>
+
+              <div class="provider-gate-panel" aria-label="Provider gate status">
+                <div>
+                  <strong>{providerGateLabel()}</strong>
+                  <p>{providerGateDetail()}</p>
+                </div>
+                <dl class="detail-list">
+                  <div>
+                    <dt>Material state</dt>
+                    <dd>{materialProviderState()}</dd>
+                  </div>
+                  <div>
+                    <dt>Key source</dt>
+                    <dd>{settingsStore.providerStatus?.key.sourceToken ?? 'loading'}</dd>
+                  </div>
+                  <div>
+                    <dt>Last side effect</dt>
+                    <dd>{sourcesStore.aiExplainSideEffect ?? 'none'}</dd>
+                  </div>
+                </dl>
               </div>
 
               {#if sourcesStore.aiExplainLoading}
-                <p>Saving material-only local explanation...</p>
+                <p>Saving AI explanation...</p>
               {:else if sourcesStore.aiExplanation?.explanation && sourcesStore.aiExplanation.item.id === detail.id}
                 {@const explanation = sourcesStore.aiExplanation.explanation}
                 <div class="ai-explanation-card" aria-label="Latest AI explanation">
@@ -651,7 +732,7 @@
                   {/each}
                 </div>
               {:else}
-                <p>Provider calls are disabled; preview builds local redacted material only.</p>
+                <p>Preview builds local redacted material first; provider calls require the gate above.</p>
               {/if}
             </section>
 
@@ -1087,6 +1168,7 @@
   }
 
   .ai-explanation-card,
+  .provider-gate-panel,
   .ai-risk-list,
   .ai-material-sections {
     display: grid;
@@ -1095,6 +1177,7 @@
   }
 
   .ai-explanation-card,
+  .provider-gate-panel,
   .ai-risk-list > div,
   .ai-material-sections > div {
     display: grid;
@@ -1107,6 +1190,7 @@
   }
 
   .ai-explanation-card strong,
+  .provider-gate-panel strong,
   .ai-risk-list strong,
   .ai-material-sections strong {
     color: var(--color-text);
@@ -1124,6 +1208,7 @@
 
   .detail-actions {
     justify-content: flex-start;
+    flex-wrap: wrap;
   }
 
   .favorite-editor {
