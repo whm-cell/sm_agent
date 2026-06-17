@@ -2,7 +2,7 @@
 
 `MCP Skills Browser` is a local-first desktop tool for discovering, searching, explaining, favoriting, health-checking, and version-checking MCP servers and Agent Skills.
 
-The MVP scope `REQ-001..006 / WS-01..06 / STAGE-00..05` is complete. The current post-MVP slice is `STAGE-06` packaging and beta distribution: a local unsigned beta package flow that reuses the release smoke suite and produces a macOS `.app` tarball, manifest, install notes, release notes, and checksum.
+The MVP scope `REQ-001..006 / WS-01..06 / STAGE-00..05` is complete. The current post-MVP slice is `STAGE-07` signing and notarization readiness: local beta packages exist, and the next boundary is checking whether Developer ID signing and notarytool credentials are available before any signed distribution work.
 
 ## Harness Entrypoints
 
@@ -37,11 +37,14 @@ pnpm check
 pnpm build
 pnpm release:smoke
 pnpm beta:package
+pnpm beta:signing:doctor
 pnpm tauri build --debug --no-bundle --ci
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 `pnpm beta:package` creates a local unsigned beta artifact under ignored `dist/beta/`. It is intended for trusted beta testing only; signing, notarization, auto-update, external upload, and public installer channels are not included.
+
+`pnpm beta:signing:doctor` checks local signing readiness without contacting Apple services. It reports whether `codesign`, `security`, `notarytool`, a Developer ID Application certificate, and a local notary profile are available.
 
 Current toolchain verified during STAGE-00:
 
@@ -56,10 +59,10 @@ Current toolchain verified during STAGE-00:
 
 Current implementation entrypoint:
 
-- [Stage-06 Packaging and Beta Distribution](./docs/ai/status/stage-06-packaging-beta-distribution.md)
-- [Stage-06 Handoff](./docs/ai/handoffs/active/stage-06-packaging-beta-distribution.md)
+- [Stage-07 Signing and Notarization Readiness](./docs/ai/status/stage-07-signing-notarization-readiness.md)
+- [Stage-07 Handoff](./docs/ai/handoffs/active/stage-07-signing-notarization-readiness.md)
 
-STAGE-06 is post-MVP and currently uses `Requirement IDs: 未绑定` / `Workstream IDs: 未绑定`; it should not be treated as a new normalized requirement unless a future PRD/source document is added.
+STAGE-07 is post-MVP and currently uses `Requirement IDs: 未绑定` / `Workstream IDs: 未绑定`; it should not be treated as a new normalized requirement unless a future PRD/source document is added.
 
 ## Local Harness Checks
 

@@ -85,6 +85,69 @@ def locate_app_bundle(product_name: str) -> Path:
     raise FileNotFoundError(f"could not locate beta .app bundle in {bundle_dir}")
 
 
+def parse_codesign_properties(raw_output: str) -> dict[str, str | list[str]]:
+    properties: dict[str, str | list[str]] = {"authorities": []}
+    authorities: list[str] = []
+    for raw_line in raw_output.splitlines():
+        if "=" not in raw_line:
+            continue
+        key, value = raw_line.split("=", 1)
+        if key == "Authority":
+            authorities.append(value)
+            continue
+        properties[key] = value
+    properties["authorities"] = authorities
+    return properties
+
+
+def signature_status(properties: dict[str, str | list[str]]) -> str:
+    signature = str(properties.get("Signature", "")).lower()
+    authorities = properties.get("authorities", [])
+    if signature == "adhoc":
+        return "ad-hoc"
+    if isinstance(authorities, list) and any(
+        str(authority).startswith("Developer ID Application:")
+        for authority in authorities
+    ):
+        return "developer-id-application"
+    if signature:
+        return "signed-other"
+    return "unsigned"
+
+
+def inspect_signature(app_bundle: Path) -> dict[str, object]:
+    result = subprocess.run(
+        ["codesign", "-dv", str(app_bundle)],
+        cwd=ROOT,
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+    raw_output = "\n".join([result.stdout.strip(), result.stderr.strip()]).strip()
+    if result.returncode != 0:
+        return {
+            "status": "unsigned",
+            "distributionSigned": False,
+            "teamIdentifier": None,
+            "authorities": [],
+            "rawSummary": raw_output.splitlines()[:6],
+        }
+
+    properties = parse_codesign_properties(raw_output)
+    status = signature_status(properties)
+    team_identifier = properties.get("TeamIdentifier")
+    if team_identifier == "not set":
+        team_identifier = None
+    return {
+        "status": status,
+        "distributionSigned": status == "developer-id-application",
+        "teamIdentifier": team_identifier,
+        "signature": properties.get("Signature"),
+        "codeDirectory": properties.get("CodeDirectory v"),
+        "authorities": properties.get("authorities", []),
+    }
+
+
 def write_beta_docs(package_dir: Path, manifest: dict[str, object]) -> None:
     package_dir.joinpath("RELEASE-NOTES.md").write_text(
         "\n".join(
@@ -96,11 +159,11 @@ def write_beta_docs(package_dir: Path, manifest: dict[str, object]) -> None:
                 f"Created at: {manifest['createdAt']}",
                 "",
                 "This package is a local beta artifact for tester distribution.",
-                "It is unsigned, not notarized, and not uploaded by this script.",
+                "It is not Developer ID signed, not notarized, and not uploaded by this script.",
                 "",
                 "Included scope:",
                 "- Tauri macOS .app bundle built in debug mode.",
-                "- Manifest with source commit, dirty-tree marker, and bundle digest.",
+                "- Manifest with source commit, dirty-tree marker, signature status, and bundle digest.",
                 "- SHA-256 checksum for the outer tarball next to the package.",
                 "",
                 "Out of scope:",
@@ -133,18 +196,24 @@ def make_manifest(args: argparse.Namespace, app_copy: Path) -> dict[str, object]
     package_json = read_json(ROOT / "package.json")
     tauri_config = read_json(ROOT / "src-tauri" / "tauri.conf.json")
     dirty = bool(git_output(["status", "--short"]))
+    signature = inspect_signature(app_copy)
     return {
         "schema": "mcp-skills-browser.beta-package.v1",
         "packageName": args.package_name,
         "productName": tauri_config["productName"],
         "version": package_json["version"],
         "identifier": tauri_config["identifier"],
-        "stage": "STAGE-06 packaging and beta distribution",
+        "stage": "STAGE-07 signing and notarization readiness",
         "requirementBinding": "unbound-post-mvp",
         "channel": args.channel,
         "buildMode": "debug",
-        "unsigned": True,
+        "unsigned": not bool(signature["distributionSigned"]),
         "notarized": False,
+        "signature": signature,
+        "notarization": {
+            "status": "not-notarized",
+            "stapledTicket": False,
+        },
         "createdAt": args.created_at,
         "source": {
             "commit": git_output(["rev-parse", "HEAD"]),

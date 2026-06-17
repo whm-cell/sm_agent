@@ -24,9 +24,10 @@
 - 新增 `scripts/package_beta_distribution.py`，默认先运行 `pnpm release:smoke`，然后通过 Tauri config override 构建 unsigned debug `.app` bundle。
 - package script 会输出到 ignored `dist/beta/`，并在 manifest 中记录 source commit、dirty-tree marker、bundle digest、stage、channel、unsigned/notarized 状态和验证命令。
 - 已运行 `pnpm beta:package` 并生成 local beta tarball、checksum、manifest、release notes 和 install notes。
-- 产物：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T062118Z.tar.gz`
-- SHA-256：`c0ad2ccb985d88cc30ecae5c0126fb56e97a720d0e9ae16ee09ddc7b4e3ae65d`
-- Capture log：`.codex/runtime/tool-outputs/20260617T062118Z-stage06-beta-package.log`
+- Clean 产物：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T063215Z.tar.gz`
+- SHA-256：`103693151ce85eb7766b784649d6ef12f65d52b42896cf304b58358f593853a1`
+- Capture log：`.codex/runtime/tool-outputs/20260617T063214Z-stage06-beta-package-clean.log`
+- Install smoke log：`.codex/runtime/tool-outputs/20260617T063430Z-stage06-beta-install-smoke-clean.log`
 
 ## 修改文件
 
@@ -48,7 +49,7 @@
 - 使用 unsigned debug `.app` 作为 local beta artifact，先满足本地测试者分发，不冒充 production release。
 - `dist/` 已被 `.gitignore` 忽略；本地 beta artifacts 不进入共享项目真相，manifest/checksum 路径在 status/changelog 中记录。
 - 当前需求绑定为 `未绑定`；这是 post-MVP 用户选择的分发切片，不伪造 `REQ-007`。
-- 当前 dirty tree 会进入 manifest，提醒测试者该包来自未提交工作树。
+- 提交后重新生成 clean beta artifact，manifest 记录 commit `36505e2` 且 `dirty=false`。
 
 ## 行为护栏摘要
 
@@ -91,7 +92,7 @@
 ## 已知风险与注意事项
 
 - unsigned app 只适合本机或可信 beta 测试；公开分发前必须先处理 Apple signing/notarization。
-- STAGE-05 release closure 与 STAGE-06 packaging 变更尚未提交；如果需要发布给更广泛测试者，应先 commit 并重新打包。
+- STAGE-05 release closure 与 STAGE-06 packaging 变更已提交为 `36505e2`；如果继续修改 signing/package 逻辑，应再次 commit 并重新打 clean beta package。
 - beta package 不改变 AI provider 的默认显式 gate；真实 Z.ai live smoke 仍是 ignored/opt-in。
 
 ## 下一位 Agent 的第一步动作

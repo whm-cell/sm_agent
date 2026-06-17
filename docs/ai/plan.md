@@ -38,7 +38,8 @@
 ### Post-MVP 已选择方向
 
 - Packaging and beta distribution：先建立本地 unsigned beta artifact、manifest、checksum、release notes 和 install notes。
-- 仍不包含 signing/notarization、auto-update、external release upload、自动客户端配置写入或默认 MCP/provider execution。
+- Signing and notarization readiness：先检查本机 Developer ID certificate、notarytool profile 和 manifest signing metadata。
+- 仍不包含默认 notarization upload、auto-update、external release upload、自动客户端配置写入或默认 MCP/provider execution。
 
 ## 业务线索与模块划分
 
@@ -93,6 +94,11 @@
 
 - 目标：建立本地 beta 分发包流程，复用 release-candidate smoke 并生成可审计 artifact。
 - 验收：`pnpm beta:package` 生成 unsigned macOS `.app` tarball、manifest、release notes、install notes 和 checksum；签名、公证、自动更新和外部上传保持后续决策。
+
+### STAGE-07：Signing and Notarization Readiness（post-MVP）
+
+- 目标：建立本地 signing/notarization readiness 检查，并让 beta manifest 区分 ad-hoc、Developer ID signed 和 notarized 状态。
+- 验收：`pnpm beta:signing:doctor` 输出本机 readiness；manifest 包含结构化 `signature` / `notarization` metadata；真实签名/公证等待本机凭据就绪。
 
 ## 技术与架构决策
 

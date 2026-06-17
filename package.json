@@ -10,6 +10,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "release:smoke": "python3 scripts/stage05_release_smoke.py",
     "beta:package": "python3 scripts/package_beta_distribution.py",
+    "beta:signing:doctor": "python3 scripts/check_beta_signing_readiness.py",
     "tauri": "tauri"
   },
   "dependencies": {

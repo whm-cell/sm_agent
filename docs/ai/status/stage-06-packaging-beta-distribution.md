@@ -30,17 +30,18 @@
 
 ## 产物证据
 
-- Tarball：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T062118Z.tar.gz`（约 11 MB）
-- Checksum：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T062118Z.tar.gz.sha256`
-- Manifest：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T062118Z/manifest.json`
-- Capture log：`.codex/runtime/tool-outputs/20260617T062118Z-stage06-beta-package.log`
-- SHA-256：`c0ad2ccb985d88cc30ecae5c0126fb56e97a720d0e9ae16ee09ddc7b4e3ae65d`
-- Manifest source：commit `30a8c30`, `dirty=true`。
+- Clean tarball：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T063215Z.tar.gz`（约 11 MB）
+- Checksum：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T063215Z.tar.gz.sha256`
+- Manifest：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T063215Z/manifest.json`
+- Capture log：`.codex/runtime/tool-outputs/20260617T063214Z-stage06-beta-package-clean.log`
+- Install smoke log：`.codex/runtime/tool-outputs/20260617T063430Z-stage06-beta-install-smoke-clean.log`
+- SHA-256：`103693151ce85eb7766b784649d6ef12f65d52b42896cf304b58358f593853a1`
+- Manifest source：commit `36505e2`, `dirty=false`。
 
 ## 风险与阻塞
 
 - 当前 beta artifact 是本地 unsigned debug build；macOS Gatekeeper 可能阻止直接打开，不能当作公开发布包。
-- 当前仓库存在 STAGE-05 release closure 与 STAGE-06 packaging 的未提交变更；manifest 会如实记录 dirty tree。
+- Clean beta artifact 已在 commit `36505e2` 后重新生成，manifest 记录 `dirty=false`。
 - 本阶段不启用真实 provider call，不上传 release，不写客户端配置，不执行 MCP tools、skill scripts、package installs 或 arbitrary shell。
 
 ## 下一阶段重点

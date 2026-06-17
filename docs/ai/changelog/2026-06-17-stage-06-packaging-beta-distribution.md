@@ -34,6 +34,7 @@ Workstream IDs：未绑定
 - Manifest：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T062118Z/manifest.json`
 - SHA-256：`c0ad2ccb985d88cc30ecae5c0126fb56e97a720d0e9ae16ee09ddc7b4e3ae65d`
 - Manifest 记录 `dirty=true`，因为当前 STAGE-05 release closure 与 STAGE-06 packaging 变更尚未提交。
+- 提交 `36505e2` 后已重新生成 clean beta package：`dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T063215Z.tar.gz`，SHA-256 `103693151ce85eb7766b784649d6ef12f65d52b42896cf304b58358f593853a1`，manifest `dirty=false`。
 
 ## 关联文档
 
