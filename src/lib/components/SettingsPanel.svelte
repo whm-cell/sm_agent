@@ -1,7 +1,15 @@
 <script lang="ts">
-  import { Database, RotateCcw, Save } from '@lucide/svelte';
+  import { Database, KeyRound, RotateCcw, Save, Trash2 } from '@lucide/svelte';
   import StatusBadge from '$lib/components/StatusBadge.svelte';
-  import { loadSettings, resetSettings, saveSettings, settingsStore } from '$lib/stores/settings.svelte';
+  import {
+    clearProviderKey,
+    loadSettings,
+    resetSettings,
+    saveProviderKey,
+    saveSettings,
+    setProviderKeyDraft,
+    settingsStore
+  } from '$lib/stores/settings.svelte';
 
   $effect(() => {
     void loadSettings();
@@ -94,6 +102,63 @@
       </article>
     </section>
 
+    {#if settingsStore.providerStatus}
+      <section class="provider-card" aria-label="AI provider key source">
+        <div class="panel-title">
+          <KeyRound size={16} aria-hidden="true" />
+          <h3>AI Provider</h3>
+          <StatusBadge status={settingsStore.providerStatus.key.configured ? 'ok' : 'manualOnly'} />
+        </div>
+
+        <dl>
+          <div>
+            <dt>Profile</dt>
+            <dd>{settingsStore.providerStatus.activeProfile.id}</dd>
+          </div>
+          <div>
+            <dt>Model</dt>
+            <dd>{settingsStore.providerStatus.activeProfile.model}</dd>
+          </div>
+          <div>
+            <dt>Key source</dt>
+            <dd>{settingsStore.providerStatus.key.sourceToken}</dd>
+          </div>
+          <div>
+            <dt>Local file</dt>
+            <dd>{settingsStore.providerStatus.key.localFileName}</dd>
+          </div>
+        </dl>
+
+        <div class="provider-form">
+          <label>
+            <span>API key</span>
+            <input
+              autocomplete="off"
+              type="password"
+              value={settingsStore.providerKeyDraft}
+              oninput={(event) => setProviderKeyDraft(event.currentTarget.value)}
+            />
+          </label>
+
+          <div class="provider-actions">
+            <button
+              class="primary"
+              type="button"
+              onclick={() => saveProviderKey()}
+              disabled={settingsStore.saving || settingsStore.providerKeyDraft.trim().length === 0}
+            >
+              <Save size={16} aria-hidden="true" />
+              Save key
+            </button>
+            <button type="button" onclick={() => clearProviderKey()} disabled={settingsStore.saving}>
+              <Trash2 size={16} aria-hidden="true" />
+              Clear
+            </button>
+          </div>
+        </div>
+      </section>
+    {/if}
+
     <div class="actions">
       <button type="button" onclick={() => resetSettings()} disabled={settingsStore.saving}>
         <RotateCcw size={16} aria-hidden="true" />
@@ -139,6 +204,7 @@
   }
 
   .storage-card,
+  .provider-card,
   .settings-grid,
   .secret-grid,
   .panel,
@@ -148,7 +214,8 @@
     background: var(--color-surface);
   }
 
-  .storage-card {
+  .storage-card,
+  .provider-card {
     display: grid;
     gap: 12px;
     padding: 16px;
@@ -255,6 +322,18 @@
     gap: 8px;
   }
 
+  .provider-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+  }
+
+  .provider-actions {
+    display: flex;
+    gap: 8px;
+  }
+
   button {
     display: inline-flex;
     align-items: center;
@@ -295,7 +374,8 @@
   @media (max-width: 1100px) {
     dl,
     .settings-grid,
-    .secret-grid {
+    .secret-grid,
+    .provider-form {
       grid-template-columns: 1fr;
     }
   }

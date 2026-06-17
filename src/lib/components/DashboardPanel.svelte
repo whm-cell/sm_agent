@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Activity, Database, GitCompare, HeartPulse, Layers, ShieldAlert, Star } from '@lucide/svelte';
+  import { Activity, Database, GitCompare, HeartPulse, Layers, ShieldAlert, Sparkles, Star } from '@lucide/svelte';
   import type { DashboardSummary } from '$lib/types/ipc';
 
   let { summary }: { summary: DashboardSummary } = $props();
@@ -18,6 +18,9 @@
   );
   const versionText = $derived(
     `${cache.versions.current} current · ${cache.versions.outdated} outdated · ${cache.versions.unknown} unknown`
+  );
+  const aiExplanationText = $derived(
+    `${cache.aiExplanations.high} high · ${cache.aiExplanations.medium} medium · ${cache.aiExplanations.low} low · ${cache.aiExplanations.unknown} unknown`
   );
 </script>
 
@@ -75,6 +78,15 @@
       </div>
       <strong>{cache.versions.total}</strong>
       <p>{versionText}</p>
+    </article>
+
+    <article>
+      <div class="metric-title">
+        <Sparkles size={18} aria-hidden="true" />
+        <span>AI Explanations</span>
+      </div>
+      <strong>{cache.aiExplanations.total}</strong>
+      <p>{aiExplanationText}</p>
     </article>
   </section>
 

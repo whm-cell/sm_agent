@@ -10,6 +10,7 @@
     Save,
     Search,
     ShieldCheck,
+    Sparkles,
     Tags,
     Trash2,
     X
@@ -30,6 +31,8 @@
     catalogViewItems,
     closeCatalogDetail,
     createSource,
+    generateAiExplanation,
+    loadAiExplainMaterial,
     loadCatalogDetail,
     loadSources,
     removeSource,
@@ -549,6 +552,109 @@
               </ul>
             </section>
 
+            <section class="detail-section" aria-label="AI explain material">
+              <div class="panel-title">
+                <Sparkles size={16} aria-hidden="true" />
+                <h4>AI Material</h4>
+              </div>
+              <div class="detail-actions">
+                <button
+                  type="button"
+                  onclick={() => loadAiExplainMaterial(detail.id)}
+                  disabled={sourcesStore.aiMaterialLoading}
+                >
+                  <Sparkles size={16} aria-hidden="true" />
+                  Preview material
+                </button>
+                <button
+                  type="button"
+                  onclick={() => generateAiExplanation(detail.id)}
+                  disabled={sourcesStore.aiExplainLoading}
+                >
+                  <Sparkles size={16} aria-hidden="true" />
+                  Generate local explanation
+                </button>
+              </div>
+
+              {#if sourcesStore.aiExplainLoading}
+                <p>Saving material-only local explanation...</p>
+              {:else if sourcesStore.aiExplanation?.explanation && sourcesStore.aiExplanation.item.id === detail.id}
+                {@const explanation = sourcesStore.aiExplanation.explanation}
+                <div class="ai-explanation-card" aria-label="Latest AI explanation">
+                  <strong>{explanation.riskLevel} risk</strong>
+                  <p>{explanation.summary}</p>
+                  <dl class="detail-list">
+                    <div>
+                      <dt>Provider ref</dt>
+                      <dd>{explanation.providerRef}</dd>
+                    </div>
+                    <div>
+                      <dt>Updated</dt>
+                      <dd>{explanation.updatedAt}</dd>
+                    </div>
+                    <div>
+                      <dt>Safety</dt>
+                      <dd>{explanation.report.safetySummary}</dd>
+                    </div>
+                    <div>
+                      <dt>Operations</dt>
+                      <dd>{explanation.report.operationsSummary}</dd>
+                    </div>
+                  </dl>
+                </div>
+              {/if}
+
+              {#if sourcesStore.aiMaterialLoading}
+                <p>Loading safe material...</p>
+              {:else if sourcesStore.aiMaterial && sourcesStore.aiMaterial.item.id === detail.id}
+                <dl class="detail-list">
+                  <div>
+                    <dt>Provider</dt>
+                    <dd>{sourcesStore.aiMaterial.provider.state}</dd>
+                  </div>
+                  <div>
+                    <dt>Policy</dt>
+                    <dd>{sourcesStore.aiMaterial.redaction.policy}</dd>
+                  </div>
+                  <div>
+                    <dt>Material role</dt>
+                    <dd>{sourcesStore.aiMaterial.promptBoundary.untrustedMaterialRole}</dd>
+                  </div>
+                </dl>
+
+                {#if sourcesStore.aiMaterial.riskHints.length > 0}
+                  <div class="ai-risk-list" aria-label="AI risk hints">
+                    {#each sourcesStore.aiMaterial.riskHints as hint}
+                      <div>
+                        <strong>{hint.level}</strong>
+                        <span>{hint.category}</span>
+                        <p>{hint.message}</p>
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+
+                <div class="ai-material-sections" aria-label="AI material sections">
+                  {#each sourcesStore.aiMaterial.material as section}
+                    <div>
+                      <strong>{section.title}</strong>
+                      <span>{section.trust}{section.untrusted ? ' · untrusted data' : ''}</span>
+                      <dl class="detail-list">
+                        {#each section.facts.slice(0, 4) as fact}
+                          <div>
+                            <dt>{fact.label}</dt>
+                            <dd>{fact.value}</dd>
+                          </div>
+                        {/each}
+                      </dl>
+                    </div>
+                  {/each}
+                </div>
+              {:else}
+                <p>Provider calls are disabled; preview builds local redacted material only.</p>
+              {/if}
+            </section>
+
             <div class="favorite-editor" aria-label="Favorite metadata editor">
               <div class="panel-title">
                 <Save size={16} aria-hidden="true" />
@@ -977,6 +1083,42 @@
   }
 
   .safety-list li {
+    overflow-wrap: anywhere;
+  }
+
+  .ai-explanation-card,
+  .ai-risk-list,
+  .ai-material-sections {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .ai-explanation-card,
+  .ai-risk-list > div,
+  .ai-material-sections > div {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: #f6f8fa;
+  }
+
+  .ai-explanation-card strong,
+  .ai-risk-list strong,
+  .ai-material-sections strong {
+    color: var(--color-text);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .ai-risk-list span,
+  .ai-material-sections span {
+    min-width: 0;
+    color: var(--color-muted);
+    font-size: 12px;
     overflow-wrap: anywhere;
   }
 

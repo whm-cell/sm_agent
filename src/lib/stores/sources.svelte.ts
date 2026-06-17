@@ -1,5 +1,8 @@
 import {
   hasTauriIpc,
+  aiExplain,
+  aiExplanationGet,
+  aiExplainMaterial,
   catalogGet,
   catalogSearch,
   sourcesCreate,
@@ -13,6 +16,9 @@ import { loadActivity } from '$lib/stores/activity.svelte';
 import { favoriteForItem } from '$lib/stores/favorites.svelte';
 import type {
   AppError,
+  AiExplanationState,
+  AiExplainRunState,
+  AiExplainMaterialState,
   CatalogGetState,
   CatalogItemRecord,
   CatalogItemType,
@@ -49,6 +55,9 @@ type SourcesStoreState = {
   state?: SourcesState;
   catalog?: CatalogState;
   detail?: CatalogGetState;
+  aiMaterial?: AiExplainMaterialState;
+  aiExplanation?: AiExplanationState;
+  aiExplainRun?: AiExplainRunState;
   syncState?: SourceSyncState;
   edits: Record<string, SourceEditDraft>;
   createDraft: SourceCreateDraft;
@@ -56,6 +65,8 @@ type SourcesStoreState = {
   loading: boolean;
   searching: boolean;
   detailLoading: boolean;
+  aiMaterialLoading: boolean;
+  aiExplainLoading: boolean;
   saving: boolean;
   syncingSourceId?: string;
   error?: AppError;
@@ -69,6 +80,8 @@ export const sourcesStore = $state<SourcesStoreState>({
   loading: false,
   searching: false,
   detailLoading: false,
+  aiMaterialLoading: false,
+  aiExplainLoading: false,
   saving: false,
   source: 'browserPreview'
 });
@@ -158,7 +171,11 @@ export async function loadCatalogDetail(itemId: string): Promise<void> {
   try {
     const response = await catalogGet({ itemId });
     sourcesStore.detail = response.data;
+    sourcesStore.aiMaterial = undefined;
+    sourcesStore.aiExplanation = undefined;
+    sourcesStore.aiExplainRun = undefined;
     sourcesStore.source = commandSource();
+    await loadAiExplanation(itemId);
   } catch (error) {
     sourcesStore.error = normalizeAppError(error);
   } finally {
@@ -166,8 +183,59 @@ export async function loadCatalogDetail(itemId: string): Promise<void> {
   }
 }
 
+export async function loadAiExplainMaterial(itemId: string): Promise<void> {
+  sourcesStore.aiMaterialLoading = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await aiExplainMaterial({ itemId });
+    sourcesStore.aiMaterial = response.data;
+    sourcesStore.source = commandSource();
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.aiMaterialLoading = false;
+  }
+}
+
+export async function loadAiExplanation(itemId: string): Promise<void> {
+  try {
+    const response = await aiExplanationGet({ itemId });
+    sourcesStore.aiExplanation = response.data;
+    sourcesStore.source = commandSource();
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  }
+}
+
+export async function generateAiExplanation(itemId: string): Promise<void> {
+  sourcesStore.aiExplainLoading = true;
+  sourcesStore.error = undefined;
+
+  try {
+    const response = await aiExplain({ itemId });
+    sourcesStore.aiExplainRun = response.data;
+    sourcesStore.aiMaterial = response.data.material;
+    sourcesStore.aiExplanation = {
+      requirementIds: response.data.requirementIds,
+      workstreamIds: response.data.workstreamIds,
+      item: response.data.material.item,
+      explanation: response.data.explanation
+    };
+    sourcesStore.source = commandSource();
+    await loadActivity();
+  } catch (error) {
+    sourcesStore.error = normalizeAppError(error);
+  } finally {
+    sourcesStore.aiExplainLoading = false;
+  }
+}
+
 export function closeCatalogDetail(): void {
   sourcesStore.detail = undefined;
+  sourcesStore.aiMaterial = undefined;
+  sourcesStore.aiExplanation = undefined;
+  sourcesStore.aiExplainRun = undefined;
 }
 
 export async function createSource(): Promise<void> {
@@ -322,6 +390,24 @@ function reconcileDetailWithCatalog(): void {
 
   if (!sourcesStore.catalog.items.some((item) => item.id === sourcesStore.detail?.item.id)) {
     sourcesStore.detail = undefined;
+    sourcesStore.aiMaterial = undefined;
+  }
+
+  if (
+    sourcesStore.aiMaterial &&
+    sourcesStore.detail &&
+    sourcesStore.aiMaterial.item.id !== sourcesStore.detail.item.id
+  ) {
+    sourcesStore.aiMaterial = undefined;
+  }
+
+  if (
+    sourcesStore.aiExplanation &&
+    sourcesStore.detail &&
+    sourcesStore.aiExplanation.item.id !== sourcesStore.detail.item.id
+  ) {
+    sourcesStore.aiExplanation = undefined;
+    sourcesStore.aiExplainRun = undefined;
   }
 }
 

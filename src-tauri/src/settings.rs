@@ -128,11 +128,37 @@ pub fn load_state_or_fail_closed(conn: &Connection) -> SettingsState {
     })
 }
 
+pub fn load_state_or_fail_closed_with_secrets(
+    conn: &Connection,
+    secrets: SecretStatus,
+) -> SettingsState {
+    load_state_with_secrets(conn, secrets).unwrap_or_else(|_| {
+        SettingsState::fail_closed("Local settings are unavailable; network and AI are disabled.")
+    })
+}
+
 pub fn load_state(conn: &Connection) -> Result<SettingsState, AppError> {
+    load_state_with_secrets(
+        conn,
+        SecretStatus {
+            ai_provider_key_configured: false,
+            github_token_configured: false,
+            mcp_auth_token_configured: false,
+        },
+    )
+}
+
+pub fn load_state_with_secrets(
+    conn: &Connection,
+    secrets: SecretStatus,
+) -> Result<SettingsState, AppError> {
+    let mut settings = read_settings(conn)?;
+    settings.secrets = secrets;
+
     Ok(SettingsState {
         requirement_ids: requirement_ids(),
         workstream_ids: workstream_ids(),
-        settings: read_settings(conn)?,
+        settings,
         storage: StorageSummary {
             health: StorageHealth::Ok,
             database_file_name: storage::database_file_name(),

@@ -146,6 +146,17 @@ pub struct DashboardVersionCacheSummary {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct DashboardAiExplanationSummary {
+    pub total: usize,
+    pub low: usize,
+    pub medium: usize,
+    pub high: usize,
+    pub unknown: usize,
+    pub latest_timestamp: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct DashboardUnavailableSummary {
     pub id: String,
     pub label: String,
@@ -162,6 +173,7 @@ pub struct DashboardCacheSummary {
     pub activity: DashboardActivityCacheSummary,
     pub health: DashboardHealthCacheSummary,
     pub versions: DashboardVersionCacheSummary,
+    pub ai_explanations: DashboardAiExplanationSummary,
     pub unavailable: Vec<DashboardUnavailableSummary>,
 }
 

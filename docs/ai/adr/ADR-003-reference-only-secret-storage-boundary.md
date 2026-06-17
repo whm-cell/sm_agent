@@ -1,6 +1,6 @@
 # ADR-003 Reference-Only Secret Storage Boundary
 
-更新时间：2026-06-16
+更新时间：2026-06-17
 编号：ADR-003
 标题：采用 reference-only secret storage boundary
 状态：已采纳
@@ -19,13 +19,14 @@
 - Backend command 不得把 token、secret、env value、Authorization header、cookie 或 key material 返回给 frontend。
 - 如果后续采用 `keyring` crate，必须保持访问逻辑在 Rust backend 内，不暴露任意 secret get/set command 给 frontend。
 - 如果后续采用 `tauri-plugin-keyring-store` 或其它 Tauri plugin，必须先更新 capability/permission 登记并重新评审，因为它会扩大 frontend capability surface。
+- ADR-004 对 AI provider key 增加了 rdiag-style env-first + local credentials JSON fallback 的受控例外；该例外仍要求 backend-only 读写、DTO 不返回 key value、不返回完整 private path，并且保存 key 不触发 provider 调用。
 
 ## 备选方案
 
 - `keyring` crate：当前作为后续首选候选，但 STAGE-01 不引入。原因是本阶段只需要缺失/已配置状态和 reference-only 设计，不需要真实 secret 写入。
 - `tauri-plugin-keyring-store`：暂不采用。它可能让 frontend 获得 secret storage 相关 capability，不符合当前 typed backend command 边界。
 - SQLite 加密保存 secret value：不采用。SQLite 当前只保存产品状态和 reference metadata，不作为 secret vault。
-- JSON/env 文件保存 secret：不采用。容易泄露 token/env value，也不满足本地安全存储预期。
+- JSON/env 文件保存 secret：默认不采用。ADR-004 已单独采纳 AI provider key 的 rdiag-style local credentials fallback；其它 secret 仍需按本 ADR 重新评审。
 
 ## 决策理由
 
@@ -38,14 +39,15 @@
 
 - Settings UI 继续只展示 secret configured/missing，不展示 secret value。
 - STAGE-02 如需 GitHub token，只能通过 backend reference id 查询 keyring，不得把 token 复制到 Activity、日志、DTO 或 frontend state。
-- STAGE-05 AI Provider key 配置也必须复用同一 reference-only 规则。
+- STAGE-05 AI Provider key 配置按 ADR-004 复用 rdiag-style key source，Settings/DTO 仍只展示 configured/missing/source token，不展示 secret value。
 - 引入 `keyring` crate 前需重新运行 dependency/build checks，并记录 crate 版本、MSRV 影响和平台行为。
 
 ## 验证
 
 - 当前已验证：settings DTO 只返回 boolean secret status。
 - 当前已验证：Activity safe write 会脱敏 token-like value 和 private path。
-- 当前待后续验证：真实 keyring write/read fixture、missing secret state、provider command 不返回 secret value。
+- 当前已验证：AI provider command status 不返回 secret value 的 fixture 已纳入 STAGE-05。
+- 当前待后续验证：真实 keyring write/read fixture、missing secret state、provider command 不返回 provider raw response。
 
 ## 关联文档
 
@@ -53,3 +55,4 @@
 - [MCP Browser Network Boundary](../security/mcp-browser-network-boundary.md)
 - [Stage-01 Data Model, Storage, and Settings Status](../status/stage-01-data-model-storage-settings.md)
 - [ADR-002 Backend-Owned SQLite Storage Boundary](./ADR-002-backend-owned-sqlite-storage-boundary.md)
+- [ADR-004 rdiag-style AI Provider Profiles And Local Credentials](./ADR-004-rdiag-style-ai-provider-profiles-and-local-credentials.md)

@@ -78,6 +78,15 @@ export type DashboardVersionCacheSummary = {
   latestTimestamp?: string;
 };
 
+export type DashboardAiExplanationSummary = {
+  total: number;
+  low: number;
+  medium: number;
+  high: number;
+  unknown: number;
+  latestTimestamp?: string;
+};
+
 export type DashboardUnavailableSummary = {
   id: string;
   label: string;
@@ -92,6 +101,7 @@ export type DashboardCacheSummary = {
   activity: DashboardActivityCacheSummary;
   health: DashboardHealthCacheSummary;
   versions: DashboardVersionCacheSummary;
+  aiExplanations: DashboardAiExplanationSummary;
   unavailable: DashboardUnavailableSummary[];
 };
 
@@ -149,6 +159,49 @@ export type SettingsUpdateRequest = {
   aiExplainEnabled?: boolean;
   cacheTtlMinutes?: number;
   safeOutputPolicy?: SafeOutputPolicy;
+};
+
+export type ProviderKind = 'openAiCompatible';
+
+export type AiProviderProfile = {
+  id: string;
+  vendor: string;
+  kind: ProviderKind;
+  baseUrl: string;
+  chatCompletionsUrl: string;
+  model: string;
+  apiKeyEnv: string;
+  supportsStreaming: boolean;
+  externalNetwork: boolean;
+};
+
+export type AiProviderKeySourceKind = 'env' | 'file' | 'missing';
+
+export type AiProviderKeyStatus = {
+  configured: boolean;
+  source: AiProviderKeySourceKind;
+  sourceToken: string;
+  envVar: string;
+  localFileName: string;
+};
+
+export type AiProviderStatusState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  profiles: AiProviderProfile[];
+  defaultProfileId: string;
+  activeProfile: AiProviderProfile;
+  key: AiProviderKeyStatus;
+  message: string;
+};
+
+export type AiProviderKeySetRequest = {
+  profileId: string;
+  apiKey: string;
+};
+
+export type AiProviderKeyUnsetRequest = {
+  profileId: string;
 };
 
 export type SourceKind =
@@ -264,6 +317,113 @@ export type CatalogSearchRequest = {
   limit?: number;
 };
 
+export type AiExplainMaterialRequest = {
+  itemId: string;
+};
+
+export type AiExplainRequest = {
+  itemId: string;
+};
+
+export type AiExplanationGetRequest = {
+  itemId: string;
+};
+
+export type AiProviderBoundaryState = 'disabled' | 'missingSecret' | 'materialOnly';
+
+export type AiProviderBoundary = {
+  state: AiProviderBoundaryState;
+  aiExplainEnabled: boolean;
+  aiProviderKeyConfigured: boolean;
+  message: string;
+};
+
+export type AiMaterialTrust = 'backendVerified' | 'cachedMetadata' | 'localResult';
+
+export type AiMaterialFact = {
+  label: string;
+  value: string;
+};
+
+export type AiMaterialSection = {
+  id: string;
+  title: string;
+  source: string;
+  trust: AiMaterialTrust;
+  untrusted: boolean;
+  facts: AiMaterialFact[];
+};
+
+export type AiRiskLevel = 'low' | 'medium' | 'high' | 'unknown';
+
+export type AiRiskHint = {
+  level: AiRiskLevel;
+  category: string;
+  message: string;
+};
+
+export type AiPromptBoundary = {
+  systemInstruction: string;
+  untrustedMaterialRole: string;
+  rules: string[];
+};
+
+export type AiRedactionReport = {
+  policy: string;
+  secretLikeValuesRedacted: boolean;
+  localPathsRedacted: boolean;
+  instructionLikeTextDetected: boolean;
+  maxSectionItems: number;
+  maxValueChars: number;
+};
+
+export type AiExplainMaterialState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  item: CatalogItemRecord;
+  provider: AiProviderBoundary;
+  promptBoundary: AiPromptBoundary;
+  material: AiMaterialSection[];
+  riskHints: AiRiskHint[];
+  redaction: AiRedactionReport;
+};
+
+export type AiExplanationReport = {
+  overview: string;
+  fitSummary: string;
+  safetySummary: string;
+  operationsSummary: string;
+  recommendedNextSteps: string[];
+};
+
+export type AiExplanationRecord = {
+  id: string;
+  itemId: string;
+  providerRef: string;
+  summary: string;
+  riskLevel: AiRiskLevel;
+  report: AiExplanationReport;
+  riskHints: AiRiskHint[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AiExplainRunState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  material: AiExplainMaterialState;
+  explanation: AiExplanationRecord;
+  job: JobRecord;
+  events: JobEventRecord[];
+};
+
+export type AiExplanationState = {
+  requirementIds: string[];
+  workstreamIds: string[];
+  item: CatalogItemRecord;
+  explanation: AiExplanationRecord | null;
+};
+
 export type SourceSyncRequest = {
   sourceId: string;
   forceRefresh?: boolean;
@@ -358,7 +518,7 @@ export type FavoritesImportState = {
   favorites: FavoritesState;
 };
 
-export type JobType = 'healthCheck' | 'versionCheck';
+export type JobType = 'healthCheck' | 'versionCheck' | 'aiExplain';
 
 export type JobStatus = 'running' | 'succeeded' | 'failed' | 'partial' | 'cancelled';
 

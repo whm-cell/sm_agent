@@ -1,10 +1,10 @@
 # REQ-006 AI Explain, Security, and Roadmap Closure
 
-更新时间：2026-06-15
+更新时间：2026-06-17
 需求编号：REQ-006
 来源文档：REQDOC-001
 需求标题：AI 解释、安全边界和路线图收口
-状态：已启动
+状态：进行中
 
 ## 背景
 
@@ -22,9 +22,9 @@ PRD 要求完成 MVP 中最容易产生安全边界问题的能力：AI 解释�
 
 ### 包含
 
-- AI Provider 配置和开关。
+- AI Provider 配置和开关；当前已完成 rdiag-style Z.ai provider profile + key source bridge。
 - `ai_explain(item_id, options, on_event)` 和 `ai_explanation_get(item_id)`。
-- AI 输入材料组装器。
+- AI 输入材料组装器；当前已完成 provider-free `ai_explain_material(item_id)` 首切片。
 - 脱敏和 prompt-injection 防护模板。
 - 解释过程写入 Activity，结果保存到 Explanation 表。
 - Detail Panel 展示最近一次解释。
@@ -59,6 +59,15 @@ PRD 要求完成 MVP 中最容易产生安全边界问题的能力：AI 解释�
 
 - 是否接入真实 AI Provider 需要用户明确配置；默认应可关闭。
 - 外部 README / `SKILL.md` 中的注入文本必须作为不可信内容，不得进入系统指令层。
+- 保存 AI provider key 只表示 key source configured，不表示授权真实 provider 调用。
+
+## 当前实现进展
+
+- 已完成 provider-free metadata material boundary：`ai_explain_material(item_id)` 只读取本地 catalog/settings/latest health/version rows，返回 redacted material、static prompt boundary、risk hints 和 redaction report。
+- 已完成 material-only local explanation persistence：`ai_explain(item_id)` 在 `ai_explain_enabled=true` 时保存 provider-free structured explanation、写入 `explanations` / `activity_jobs` / Activity safe log；`ai_explanation_get(item_id)` 读取最近解释。
+- 已完成 rdiag-style AI provider key source bridge：`ai_provider_status`、`ai_provider_key_set`、`ai_provider_key_unset` 支持 Z.ai provider profiles、`ZAI_API_KEY` env-first、本地 `credentials.json` fallback、Settings key source UI 和 provider boundary materialOnly 状态；不返回 secret value，不触发真实 provider 调用。
+- 已完成最小风险展示：Discover detail 显示 safe preview 和最近 explanation，Dashboard 汇总 saved explanation risk counts。
+- 尚未完成真实 provider 调用、MVP 总体验收 checklist 和路线图收口。
 
 ## 关联工作流
 

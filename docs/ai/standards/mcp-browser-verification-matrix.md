@@ -1,6 +1,6 @@
 # MCP Browser Verification Matrix
 
-更新时间：2026-06-16
+更新时间：2026-06-17
 状态：project planning standard
 Requirement IDs：REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006
 Workstream IDs：WS-01, WS-02, WS-03, WS-04, WS-05, WS-06
@@ -30,7 +30,7 @@ git diff --check
 | STAGE-02 | adapter parse tests; local skill scan fixture; duplicate sync and GitHub duplicate-upsert fixtures; custom JSON invalid fixture; Official/GitHub bounded parser fixtures; custom JSON / Official Registry / GitHub Repository fetch/cache/TTL/stale/force-refresh fake transport fixtures; offline cache search; Discover sync/search/detail/favorite/filter/sort/refresh bridge smoke; responsive layout smoke; SSRF/URL fixtures; stale fallback age summary test | passed |
 | STAGE-03 | frontend search/filter/favorite smoke; keyboard/drawer behavior; Favorites note/tag persistence; JSON import/export; Dashboard cached data; detail metadata insights; screenshot review; no raw HTML/external fetch/tracking audit | passed |
 | STAGE-04 | JobRunner event tests; cancellation tests; bounded scheduler tests; duplicate job behavior; event output cap; health/version fake adapter tests; `activity_get(job_id)` detail tests; Favorites latest health/version snapshot tests; `jobs_history` item history tests | passed |
-| STAGE-05 | AI explain redaction tests; prompt-boundary tests; risk scanner fixtures; provider key not returned to frontend; MVP acceptance checklist | started; first safety-boundary slice pending |
+| STAGE-05 | AI explain redaction tests; prompt-boundary tests; risk scanner fixtures; provider key not returned to frontend; rdiag-style provider profile/key source fixtures; material-only local explanation persistence; Activity visibility; Dashboard risk summary; MVP acceptance checklist | partial; provider-free material boundary, local persistence, Activity detail, Dashboard risk summary, and provider key source status passed; real provider/MVP closure pending |
 
 ## Planned Command Families
 
@@ -74,6 +74,10 @@ STAGE-01 已落地命令：
 - STAGE-04 Favorites status linkage tests：`cargo test --manifest-path src-tauri/Cargo.toml favorites::tests` covers latest health/version snapshot hydration for Favorites without job rerun or network fetch.
 - STAGE-04 activity tests：`cargo test --manifest-path src-tauri/Cargo.toml activity::tests` covers Activity redaction and safe `jobId` summary exposure.
 - STAGE-04 frontend checks：`pnpm check` and `pnpm build` cover Health & Versions panel, Activity job detail UI, Dashboard health/version rollup DTOs, Favorites health/version status filters, item history UI and browser-preview fallback.
+- STAGE-05 material boundary tests：`cargo test --manifest-path src-tauri/Cargo.toml ai_explain::tests` covers provider-free `ai_explain_material`, token/env-like redaction, home path redaction, prompt-boundary handling for instruction-like metadata, provider disabled state and latest local health/version result material.
+- STAGE-05 local explanation persistence tests：`cargo test --manifest-path src-tauri/Cargo.toml ai_explain::tests` covers disabled fail-closed behavior for write commands, provider-free material-only explanation persistence, Activity job detail for `aiExplain`, saved explanation retrieval, redaction, and Dashboard AI risk rollup.
+- STAGE-05 provider key source tests：`cargo test --manifest-path src-tauri/Cargo.toml ai_provider::tests` covers rdiag-style Z.ai provider profiles, credentials missing/file roundtrip, status not leaking key value and Unix `0700/0600` permissions.
+- STAGE-05 frontend checks：`pnpm check` covers AI material/explanation/provider DTO/API/store, Discover detail safe preview/saved explanation display, Settings provider key source UI, browser preview fallback and Dashboard AI risk summary.
 - Rust clippy with warnings denied when stable
 - storage/settings migration smoke
 - adapter/indexing fixtures
@@ -96,6 +100,7 @@ STAGE-01 已落地命令：
 - env/secret redaction fixtures
 - settings corrupt fail-closed fixture
 - keyring/reference-only secret storage review
+- rdiag-style AI provider local credentials fixture
 - Activity event output cap fixture
 - AI explain input material redaction
 - Activity log safe-output fixtures

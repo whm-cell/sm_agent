@@ -1,5 +1,13 @@
-import { hasTauriIpc, settingsGet, settingsReset, settingsUpdate } from '$lib/api/commands';
-import type { AppError, SafeOutputPolicy, SettingsState } from '$lib/types/ipc';
+import {
+  aiProviderKeySet,
+  aiProviderKeyUnset,
+  aiProviderStatus,
+  hasTauriIpc,
+  settingsGet,
+  settingsReset,
+  settingsUpdate
+} from '$lib/api/commands';
+import type { AiProviderStatusState, AppError, SafeOutputPolicy, SettingsState } from '$lib/types/ipc';
 
 type SettingsDraft = {
   networkEnabled: boolean;
@@ -11,7 +19,9 @@ type SettingsDraft = {
 
 type SettingsStoreState = {
   state?: SettingsState;
+  providerStatus?: AiProviderStatusState;
   draft?: SettingsDraft;
+  providerKeyDraft: string;
   loading: boolean;
   saving: boolean;
   error?: AppError;
@@ -19,6 +29,7 @@ type SettingsStoreState = {
 };
 
 export const settingsStore = $state<SettingsStoreState>({
+  providerKeyDraft: '',
   loading: false,
   saving: false,
   source: 'browserPreview'
@@ -29,9 +40,13 @@ export async function loadSettings(): Promise<void> {
   settingsStore.error = undefined;
 
   try {
-    const response = await settingsGet();
-    settingsStore.state = response.data;
-    settingsStore.draft = toDraft(response.data);
+    const [settingsResponse, providerResponse] = await Promise.all([
+      settingsGet(),
+      aiProviderStatus()
+    ]);
+    settingsStore.state = settingsResponse.data;
+    settingsStore.providerStatus = providerResponse.data;
+    settingsStore.draft = toDraft(settingsResponse.data);
     settingsStore.source = commandSource();
   } catch (error) {
     settingsStore.error = normalizeAppError(error);
@@ -50,7 +65,9 @@ export async function saveSettings(): Promise<void> {
 
   try {
     const response = await settingsUpdate(settingsStore.draft);
+    const providerResponse = await aiProviderStatus();
     settingsStore.state = response.data;
+    settingsStore.providerStatus = providerResponse.data;
     settingsStore.draft = toDraft(response.data);
     settingsStore.source = commandSource();
   } catch (error) {
@@ -66,8 +83,65 @@ export async function resetSettings(): Promise<void> {
 
   try {
     const response = await settingsReset();
+    const providerResponse = await aiProviderStatus();
     settingsStore.state = response.data;
+    settingsStore.providerStatus = providerResponse.data;
     settingsStore.draft = toDraft(response.data);
+    settingsStore.source = commandSource();
+  } catch (error) {
+    settingsStore.error = normalizeAppError(error);
+  } finally {
+    settingsStore.saving = false;
+  }
+}
+
+export function setProviderKeyDraft(value: string): void {
+  settingsStore.providerKeyDraft = value;
+}
+
+export async function saveProviderKey(): Promise<void> {
+  if (!settingsStore.providerStatus || settingsStore.providerKeyDraft.trim().length === 0) {
+    return;
+  }
+
+  settingsStore.saving = true;
+  settingsStore.error = undefined;
+
+  try {
+    const response = await aiProviderKeySet({
+      profileId: settingsStore.providerStatus.activeProfile.id,
+      apiKey: settingsStore.providerKeyDraft
+    });
+    settingsStore.providerStatus = response.data;
+    settingsStore.providerKeyDraft = '';
+    const settingsResponse = await settingsGet();
+    settingsStore.state = settingsResponse.data;
+    settingsStore.draft = toDraft(settingsResponse.data);
+    settingsStore.source = commandSource();
+  } catch (error) {
+    settingsStore.error = normalizeAppError(error);
+  } finally {
+    settingsStore.saving = false;
+  }
+}
+
+export async function clearProviderKey(): Promise<void> {
+  if (!settingsStore.providerStatus) {
+    return;
+  }
+
+  settingsStore.saving = true;
+  settingsStore.error = undefined;
+
+  try {
+    const response = await aiProviderKeyUnset({
+      profileId: settingsStore.providerStatus.activeProfile.id
+    });
+    settingsStore.providerStatus = response.data;
+    settingsStore.providerKeyDraft = '';
+    const settingsResponse = await settingsGet();
+    settingsStore.state = settingsResponse.data;
+    settingsStore.draft = toDraft(settingsResponse.data);
     settingsStore.source = commandSource();
   } catch (error) {
     settingsStore.error = normalizeAppError(error);

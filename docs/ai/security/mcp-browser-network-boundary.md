@@ -36,7 +36,7 @@ MVP 允许的网络面必须显式登记：
 | Official MCP Registry | Registry host from settings or built-in source config | Manual or scheduled source sync | Enabled only when source enabled and network allowed | source id, query/sync metadata | none by default | use stale cache | WS-03 |
 | GitHub metadata | `https://api.github.com` and parsed `github.com/owner/repo` | Manual repo source sync or version check | Enabled only when source enabled and network allowed | owner/repo, ETag/cache metadata | optional keyring token | use stale cache and mark unknown | WS-03 |
 | Custom JSON catalog | user-provided `https:` URL | Manual source sync | Disabled until user adds source | source URL, conditional request metadata | none unless future source auth is explicitly added | keep previous catalog rows | WS-03 |
-| AI Provider | configured provider endpoint | explicit AI explain action | Disabled until configured | redacted metadata package, never raw secret/env | keyring secret reference only | show AI disabled/offline state | WS-06 |
+| AI Provider | configured provider endpoint | explicit AI explain action | Disabled until configured | redacted metadata package, never raw secret/env | ADR-004 env-first + local credentials fallback, key value backend-only | show AI disabled/offline state | WS-06 |
 | External opener | item homepage/repository URL | user click | allowed only for `http:` / `https:` | URL only | none | disabled or copy URL only | WS-04 |
 
 Any new network surface must add a row before implementation. The row is a planning contract, not proof that the integration is implemented.

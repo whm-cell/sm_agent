@@ -23,6 +23,7 @@ pub const JOB_EVENT_NAME: &str = "mcp-job-event";
 pub enum JobType {
     HealthCheck,
     VersionCheck,
+    AiExplain,
 }
 
 impl JobType {
@@ -30,6 +31,16 @@ impl JobType {
         match self {
             Self::HealthCheck => "health_check",
             Self::VersionCheck => "version_check",
+            Self::AiExplain => "ai_explain",
+        }
+    }
+
+    pub(crate) fn from_db(value: &str) -> Result<Self, AppError> {
+        match value {
+            "health_check" => Ok(Self::HealthCheck),
+            "version_check" => Ok(Self::VersionCheck),
+            "ai_explain" => Ok(Self::AiExplain),
+            _ => Err(AppError::storage("A job row has an unknown type.")),
         }
     }
 }
@@ -1062,8 +1073,8 @@ pub fn get_job_detail(conn: &Connection, job_id: &str) -> Result<JobDetailState,
     let summary = job_detail_summary(&job, &events, &health_results, &version_results);
 
     Ok(JobDetailState {
-        requirement_ids: requirement_ids(),
-        workstream_ids: workstream_ids(),
+        requirement_ids: requirement_ids_for_job_type(&job.job_type),
+        workstream_ids: workstream_ids_for_job_type(&job.job_type),
         job,
         transcript: JobTranscriptSummary {
             event_count: metadata.event_count.unwrap_or(events.len()),
@@ -1610,11 +1621,7 @@ fn get_job(conn: &Connection, job_id: &str) -> Result<JobRecord, AppError> {
 
     Ok(JobRecord {
         id: row.id,
-        job_type: match row.job_type.as_str() {
-            "health_check" => JobType::HealthCheck,
-            "version_check" => JobType::VersionCheck,
-            _ => return Err(AppError::storage("A job row has an unknown type.")),
-        },
+        job_type: JobType::from_db(&row.job_type)?,
         target_item_id: row.target_item_id,
         status: JobStatus::from_db(&row.status)?,
         message: row.safe_message,
@@ -1763,7 +1770,11 @@ fn job_detail_summary(
     health_results: &[HealthCheckRecord],
     version_results: &[VersionCheckRecord],
 ) -> JobRunSummary {
-    let succeeded = health_results.len() + version_results.len();
+    let succeeded = if job.job_type == JobType::AiExplain && job.status == JobStatus::Succeeded {
+        1
+    } else {
+        health_results.len() + version_results.len()
+    };
     let failed = events
         .iter()
         .filter(|event| event.event_type == JobEventType::Error)
@@ -1918,6 +1929,20 @@ fn requirement_ids() -> Vec<String> {
 
 fn workstream_ids() -> Vec<String> {
     vec!["WS-05".to_string()]
+}
+
+fn requirement_ids_for_job_type(job_type: &JobType) -> Vec<String> {
+    match job_type {
+        JobType::AiExplain => vec!["REQ-006".to_string()],
+        JobType::HealthCheck | JobType::VersionCheck => requirement_ids(),
+    }
+}
+
+fn workstream_ids_for_job_type(job_type: &JobType) -> Vec<String> {
+    match job_type {
+        JobType::AiExplain => vec!["WS-06".to_string()],
+        JobType::HealthCheck | JobType::VersionCheck => workstream_ids(),
+    }
 }
 
 #[cfg(test)]

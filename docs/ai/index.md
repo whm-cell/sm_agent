@@ -1,8 +1,8 @@
 # AI 文档入口索引
 
-更新时间：2026-06-16
+更新时间：2026-06-17
 当前阶段：STAGE-05 AI Explain, Security, and Roadmap Closure
-当前判断：`REQ-005 / WS-05 / STAGE-04` 已完成；`REQ-006 / WS-06 / STAGE-05` 已启动。下一步优先实现 metadata-only AI explanation material、redaction fixtures 和 prompt-boundary tests，不调用真实 AI provider。
+当前判断：`REQ-005 / WS-05 / STAGE-04` 已完成；`REQ-006 / WS-06 / STAGE-05` 已启动，provider-free `ai_explain_material(item_id)`、material-only local explanation persistence / Activity / Dashboard risk summary，以及 rdiag-style Z.ai provider profile + env-first/local credentials key source 已完成。下一步优先推进 MVP acceptance checklist 和真实 provider call gate；真实 AI provider 调用仍需单独 gate。
 
 ## 入口说明
 
@@ -30,10 +30,10 @@
 - 当前 status：[Stage-05 AI Explain, Security, and Roadmap Closure Status](./status/stage-05-ai-explain-security-roadmap.md)
 - 当前 handoff：[Stage-05 AI Explain, Security, and Roadmap Closure Handoff](./handoffs/active/stage-05-ai-explain-security-roadmap.md)
 - 最近完成：[Stage-04 Health, Version, and Activity Jobs Status](./status/stage-04-health-version-activity-jobs.md)、[Stage-04 Health, Version, and Activity Jobs Handoff](./handoffs/archive/stage-04-health-version-activity-jobs.md)
-- 最近 changelog：[2026-06-16 Stage-04 Health, Version, and Activity Jobs](./changelog/2026-06-16-stage-04-health-version-activity-jobs.md)、[2026-06-16 Stage-03 Discover, Favorites, and Dashboard UI](./changelog/2026-06-16-stage-03-discover-favorites-dashboard-ui.md)
+- 最近 changelog：[2026-06-17 Stage-05 AI Provider Key Source](./changelog/2026-06-17-stage-05-ai-provider-key-source.md)、[2026-06-16 Stage-04 Health, Version, and Activity Jobs](./changelog/2026-06-16-stage-04-health-version-activity-jobs.md)、[2026-06-16 Stage-03 Discover, Favorites, and Dashboard UI](./changelog/2026-06-16-stage-03-discover-favorites-dashboard-ui.md)
 - 当前需求绑定：`REQ-006` / `WS-06`
 - 完整 MVP 需求集合：`REQ-001..006` / `WS-01..06`
-- 当前 ADR：[ADR-001 brew-browser-style Local-First Desktop Architecture](./adr/ADR-001-brew-browser-style-local-first-desktop-architecture.md)（已采纳，限 STAGE-00 验证范围）、[ADR-002 Backend-Owned SQLite Storage Boundary](./adr/ADR-002-backend-owned-sqlite-storage-boundary.md)、[ADR-003 Reference-Only Secret Storage Boundary](./adr/ADR-003-reference-only-secret-storage-boundary.md)
+- 当前 ADR：[ADR-001 brew-browser-style Local-First Desktop Architecture](./adr/ADR-001-brew-browser-style-local-first-desktop-architecture.md)（已采纳，限 STAGE-00 验证范围）、[ADR-002 Backend-Owned SQLite Storage Boundary](./adr/ADR-002-backend-owned-sqlite-storage-boundary.md)、[ADR-003 Reference-Only Secret Storage Boundary](./adr/ADR-003-reference-only-secret-storage-boundary.md)、[ADR-004 rdiag-style AI Provider Profiles And Local Credentials](./adr/ADR-004-rdiag-style-ai-provider-profiles-and-local-credentials.md)
 
 ## 按需 Skills
 

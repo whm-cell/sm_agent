@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use rusqlite::Connection;
 
 use crate::activity;
+use crate::ai_explain;
 use crate::catalog::{self, CatalogItemType};
 use crate::error::AppError;
 use crate::favorites;
@@ -23,7 +24,7 @@ pub fn load_dashboard_summary(conn: &Connection) -> Result<DashboardSummary, App
 
     Ok(DashboardSummary {
         product_name: "MCP Skills Browser".to_string(),
-        stage: "STAGE-04".to_string(),
+        stage: "STAGE-05".to_string(),
         requirement_ids: requirement_ids(),
         workstream_ids: workstream_ids(),
         command_groups: command_groups(),
@@ -85,6 +86,7 @@ pub fn load_dashboard_summary(conn: &Connection) -> Result<DashboardSummary, App
             },
             health: jobs::dashboard_health_summary(conn)?,
             versions: jobs::dashboard_version_summary(conn)?,
+            ai_explanations: ai_explain::dashboard_ai_explanation_summary(conn)?,
             unavailable: unavailable_summary(),
         },
         activity,
@@ -132,6 +134,7 @@ fn security_boundaries() -> Vec<String> {
         "Frontend has no external fetch",
         "Rust commands are typed and enumerated",
         "Health and version checks use cached metadata only in STAGE-04",
+        "AI explain material and saved local explanations are metadata-only, redacted, and guarded by explicit provider profile/key source status in STAGE-05",
     ]
     .into_iter()
     .map(str::to_string)
@@ -170,6 +173,12 @@ fn navigation_summary() -> Vec<NavigationSummary> {
                     .to_string(),
         },
         NavigationSummary {
+            id: "ai-explain".to_string(),
+            label: "AI Explain".to_string(),
+            status: StageStatus::ManualOnly,
+            message: "Safe AI material preview and provider key source status are available without provider calls.".to_string(),
+        },
+        NavigationSummary {
             id: "activity".to_string(),
             label: "Activity".to_string(),
             status: StageStatus::Ok,
@@ -187,6 +196,13 @@ fn navigation_summary() -> Vec<NavigationSummary> {
 
 fn unavailable_summary() -> Vec<DashboardUnavailableSummary> {
     vec![
+        DashboardUnavailableSummary {
+            id: "ai-explain-provider".to_string(),
+            label: "AI provider calls".to_string(),
+            status: StageStatus::ManualOnly,
+            message: "Provider profiles and local key source status are available; real provider calls still require an explicit later gate."
+                .to_string(),
+        },
         DashboardUnavailableSummary {
             id: "health".to_string(),
             label: "Health checks".to_string(),
@@ -210,6 +226,7 @@ fn requirement_ids() -> Vec<String> {
         "REQ-003".to_string(),
         "REQ-004".to_string(),
         "REQ-005".to_string(),
+        "REQ-006".to_string(),
     ]
 }
 
@@ -219,6 +236,7 @@ fn workstream_ids() -> Vec<String> {
         "WS-03".to_string(),
         "WS-04".to_string(),
         "WS-05".to_string(),
+        "WS-06".to_string(),
     ]
 }
 
@@ -245,10 +263,10 @@ mod tests {
 
         let summary = load_dashboard_summary(&conn).expect("dashboard summary should load");
 
-        assert_eq!(summary.stage, "STAGE-04");
+        assert_eq!(summary.stage, "STAGE-05");
         assert_eq!(
             summary.requirement_ids,
-            vec!["REQ-002", "REQ-003", "REQ-004", "REQ-005"]
+            vec!["REQ-002", "REQ-003", "REQ-004", "REQ-005", "REQ-006"]
         );
         assert_eq!(summary.cache.sources.total, 2);
         assert_eq!(summary.cache.catalog.total, 2);
@@ -259,15 +277,24 @@ mod tests {
         assert_eq!(summary.cache.favorites.coverage_percent, 50);
         assert_eq!(summary.cache.health.total, 0);
         assert_eq!(summary.cache.versions.total, 0);
+        assert_eq!(summary.cache.ai_explanations.total, 0);
+        assert!(summary.cache.unavailable.iter().any(|item| {
+            item.id == "ai-explain-provider" && item.status == StageStatus::ManualOnly
+        }));
         assert!(summary
             .cache
             .unavailable
             .iter()
+            .filter(|item| item.id == "health" || item.id == "version")
             .all(|item| item.status == StageStatus::ManualOnly));
         assert!(summary
             .security_boundaries
             .iter()
             .any(|boundary| boundary.contains("local SQLite cache")));
+        assert!(summary
+            .security_boundaries
+            .iter()
+            .any(|boundary| boundary.contains("AI explain material")));
     }
 
     #[test]
@@ -282,5 +309,6 @@ mod tests {
         assert_eq!(summary.cache.favorites.total, 0);
         assert_eq!(summary.cache.favorites.coverage_percent, 0);
         assert_eq!(summary.cache.activity.total_loaded, 0);
+        assert_eq!(summary.cache.ai_explanations.total, 0);
     }
 }
