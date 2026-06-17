@@ -2,7 +2,7 @@
 
 更新时间：2026-06-17
 阶段：STAGE-05
-任务：ai-explain-security-boundary-provider-gates-real-adapter-and-ux
+任务：ai-explain-security-boundary-provider-gates-real-adapter-ux-and-live-smoke
 状态：进行中
 
 ## 需求与工作流标识
@@ -21,6 +21,7 @@
 - 第五切片建立 fake provider call gate，验证显式 opt-in、network gate、key gate、provider response mapping 和 raw payload 不落库。
 - 第六切片建立真实 provider adapter skeleton，验证 OpenAI-compatible request、safe response mapping、network side-effect 和 raw payload 不落库。
 - 第七切片建立 provider UX/offline gate polish，明确 disabled/missingSecret/networkDisabled/fakePreview/realProvider 状态和最后 side-effect。
+- 第八切片建立 live provider smoke harness，默认不触发真实网络，显式 opt-in 时用本机 `ZAI_API_KEY` env source 跑 Z.ai Coding profile explain smoke，并记录脱敏结果。
 
 ## 已完成内容
 
@@ -43,6 +44,10 @@
 - 已新增 Z.ai/OpenAI-compatible provider adapter skeleton；Tauri command 在显式 gate 满足后解析 key、注入 `ReqwestAiProviderTransport`，返回 `network` side-effect，只保存 mapped report 和 provider ref。
 - 已新增 fake-transport Rust fixtures，覆盖 request body shape、HTTP error safe mapping、provider key/raw body 不泄漏、raw provider payload 不落库。
 - 已新增 Discover detail provider gate panel，显示 readiness、禁用原因、key source token、material provider state 和最后一次 side-effect；browser preview 明确使用 fake provider fallback。
+- 已新增 provider error fail-closed fixture：真实 provider adapter 返回错误时 `ai_explain` 不写 `explanations`，错误不包含 key 或 raw provider body。
+- 已新增默认 ignored 的 live Z.ai provider smoke test：需要显式 `MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE=1`、本机 `ZAI_API_KEY` 和外网，默认 CI 不运行。
+- 已执行显式 live smoke：rdiag 短 probe 通过；sm_agent reqwest 短 JSON probe 通过；sm_agent 完整 live explain 在 JSON object mode、`thinking.type=disabled`、`max_tokens=512` 和 safe mapper alias handling 后通过。没有打印 key，也没有 raw provider body 进入输出。
+- 已完成 rate-limit/offline fail-closed validation：provider 429/auth/timeout/5xx/status error 有脱敏 user-facing message，transport/offline failure 不写 `explanations`，错误不包含 key/raw provider body。
 
 ## 修改文件
 
@@ -88,15 +93,16 @@
 - 本地 structured explanation 只保存 redacted material snapshot、fixed report、risk hints 和 provider-free marker；不保存 raw external payload 或 provider raw response。
 - `allowProviderCall=true` 是 provider path 的显式 opt-in；fake provider 成功路径只保存 mapped report、`fake-provider-local` provider ref 和 bounded transcript。
 - Tauri command 中 `allowProviderCall=true` 满足 AI enabled、Network enabled、key configured 后进入真实 provider adapter，返回 `network` side-effect；browser preview 和 no-runtime tests 仍可使用 fake provider path。
-- 真实 provider adapter 只接受 OpenAI-compatible response 中的 `choices[0].message.content`，并要求 content 是 fixed report JSON；raw provider body 和 raw errors 不写入 UI、Activity 或 explanation snapshot。
+- 真实 provider adapter 只接受 OpenAI-compatible response 中的 `choices[0].message.content`，并要求 content 映射成 fixed report JSON；raw provider body 和 raw errors 不写入 UI、Activity 或 explanation snapshot。
 - Frontend 不猜测 provider readiness；Discover detail 读取 Settings/provider status store，禁用 provider button 并显示 user-facing reason。真实 provider live call 仍只由用户显式点击触发。
+- rdiag evidence 仍支持默认 `z-ai-coding-glm-4.7` Coding Plan profile：rdiag 2026-06-03 opt-in doctor/probe/non-streaming/streaming smoke 均通过。sm_agent 2026-06-17 复现确认 rdiag 短 probe 和 reqwest 短 JSON probe 均通过；完整 explain 需要 JSON object mode、禁用 thinking 和 bounded token budget。
 
 ## 行为护栏摘要
 
 - Assumptions：STAGE-05 可复用 STAGE-02 catalog metadata、STAGE-03 detail insights 和 STAGE-04 health/version history。
-- Scope Boundary：当前切片实现 provider UX/offline gate polish，但不自动跑 live provider smoke、不做 streaming provider integration、不执行 MCP/tool/script/package/shell、不写客户端配置。
-- Success Criteria：Rust fixtures 证明 redaction/prompt boundary、disabled fail-closed、explanation persistence、Activity detail、Dashboard risk summary、provider profile/key source status、credentials 不泄漏 key、fake/real provider gate 和 raw provider payload 不落库；frontend 能展示 safe preview、saved local explanation、provider key source status、provider readiness/disabled reason 和最后 side-effect。
-- Verification：`pnpm check` 已覆盖 provider UX gate；`cargo test --manifest-path src-tauri/Cargo.toml ai_provider::tests` 和 `cargo test --manifest-path src-tauri/Cargo.toml ai_explain::tests` 已覆盖 adapter skeleton；仍需最终收口时跑 full product/governance checks。
+- Scope Boundary：当前切片实现 live smoke harness、provider error fail-closed fixture、JSON object mode、thinking disabled 和 safe mapper alias handling；不做 streaming provider integration、不执行 MCP/tool/script/package/shell、不写客户端配置。
+- Success Criteria：Rust fixtures 证明 redaction/prompt boundary、disabled fail-closed、explanation persistence、Activity detail、Dashboard risk summary、provider profile/key source status、credentials 不泄漏 key、fake/real provider gate、provider error 不落库、transport/offline failure 不落库、rate-limit message、raw provider payload 不落库和 alias provider output 可映射；frontend 能展示 safe preview、saved local explanation、provider key source status、provider readiness/disabled reason 和最后 side-effect。
+- Verification：`cargo test --manifest-path src-tauri/Cargo.toml ai_provider::tests` 通过；`cargo test --manifest-path src-tauri/Cargo.toml ai_explain::tests::ai_explain_real_provider_error_fails_closed_without_saving_payload` 通过；`cargo test --manifest-path src-tauri/Cargo.toml ai_explain::tests::ai_explain_real_provider_transport_failure_fails_closed_without_saving_payload` 通过；`MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE=1 cargo test --manifest-path src-tauri/Cargo.toml ai_provider::tests::provider_live_zai_short_probe_with_reqwest_transport -- --ignored --nocapture` 通过；`MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE=1 cargo test --manifest-path src-tauri/Cargo.toml ai_explain::tests::ai_explain_live_zai_provider_smoke_maps_response_without_raw_payload -- --ignored --nocapture` 通过。仍需最终收口时跑 full product/governance checks。
 
 ## 已验证有效的路线
 
@@ -114,24 +120,23 @@
 ## 尚未尝试但建议的路线
 
 - 使用 MVP acceptance checklist 作为后续 provider gate 和 release smoke 的收口面，把新增验证结果回填为通过/部分通过/待通过。
-- 继续 live/offline command smoke：复用已落地 provider profile/key source、fake provider gate、real adapter skeleton 和 provider UX gate，补真实 HTTP smoke、rate-limit/offline fail-closed、redaction 和 user-facing retry/remediation。
+- 继续 release smoke：复用已落地 provider gates、live smoke harness 和 fail-closed fixtures，覆盖 Tauri runtime、browser responsive smoke 和 final MVP checklist backfill。
 
 ## 当前未完成项
 
-- 真实 provider live/offline command smoke、rate-limit/offline runtime validation。
 - MVP release-candidate smoke 和 roadmap closure。
 
 ## 已知风险与注意事项
 
 - REQ-006 依赖 WS-02 Settings/Activity、WS-03 catalog metadata 和 WS-05 health/version result。
 - Settings corrupt 时 AI explain 必须 fail closed。
-- Network/offline/privacy controls 已有基础 gate；仍需通过真实 provider live/offline smoke 验证。
+- Network/offline/privacy controls 已有基础 gate 和 provider fail-closed fixtures；仍需 release smoke 验证真实 UI 路径。
 - 保存 key 不代表授权真实 provider call；下一步必须继续保持显式 user action gate。
-- Z.ai Coding Plan entitlement / supported-tool policy 需要 live smoke 验证；如果 coding endpoint 不适合本产品，应回退或切换到 general profile。
+- Z.ai Coding profile 是 rdiag 已验证默认；不要切换 general profile。完整 explain 依赖 JSON object mode、禁用 thinking、bounded token budget 和 safe mapper alias handling。
 
 ## 下一位 Agent 的第一步动作
 
-继续 STAGE-05 后续切片：基于 MVP acceptance checklist、fake provider gate、real adapter skeleton 和 provider UX gate 推进 live/offline command smoke 与 release smoke。不要把真实 provider 调用混入默认路径。
+继续 STAGE-05 后续切片：基于 MVP acceptance checklist、fake provider gate、real adapter skeleton、provider UX gate、live smoke harness 和 fail-closed fixtures 推进 release smoke。不要把真实 provider 调用混入默认路径。
 
 ## 建议同步更新
 

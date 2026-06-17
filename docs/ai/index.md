@@ -2,7 +2,7 @@
 
 更新时间：2026-06-17
 当前阶段：STAGE-05 AI Explain, Security, and Roadmap Closure
-当前判断：`REQ-001..005 / WS-01..05` 已完成；`REQ-006 / WS-06` 已完成 AI material/local persistence、Z.ai provider key source、MVP checklist skeleton、fake provider gate、真实 provider adapter skeleton 和 provider UX/offline gate polish。下一步是真实 provider live command smoke、release smoke 和 roadmap closure。
+当前判断：`REQ-001..005 / WS-01..05` 已完成；`REQ-006 / WS-06` 已完成 AI material/local persistence、Z.ai provider key source、MVP checklist skeleton、fake provider gate、真实 provider adapter skeleton、provider UX/offline gate polish、live smoke harness、真实 Z.ai live explain success smoke 和 rate-limit/offline fail-closed validation。下一步是 release smoke 和 roadmap closure。
 
 ## 入口说明
 
@@ -30,7 +30,7 @@
 - 当前 status：[Stage-05 Status](./status/stage-05-ai-explain-security-roadmap.md)
 - 当前 checklist：[MVP Acceptance Checklist](./status/mvp-acceptance-checklist.md)
 - 当前 handoff：[Stage-05 Handoff](./handoffs/active/stage-05-ai-explain-security-roadmap.md)
-- 最近 changelog：[2026-06-17 Stage-05 Provider UX Gate](./changelog/2026-06-17-stage-05-provider-ux-gate.md)、[2026-06-17 Stage-05 Real Provider Adapter](./changelog/2026-06-17-stage-05-real-provider-adapter.md)、[2026-06-17 Stage-05 Fake Provider Gate](./changelog/2026-06-17-stage-05-fake-provider-gate.md)
+- 最近 changelog：[2026-06-17 Stage-05 Live Provider Smoke Harness](./changelog/2026-06-17-stage-05-live-provider-smoke-harness.md)、[2026-06-17 Stage-05 Provider UX Gate](./changelog/2026-06-17-stage-05-provider-ux-gate.md)、[2026-06-17 Stage-05 Real Provider Adapter](./changelog/2026-06-17-stage-05-real-provider-adapter.md)
 - 当前需求绑定：`REQ-006` / `WS-06`
 - 当前 ADR：[ADR-001](./adr/ADR-001-brew-browser-style-local-first-desktop-architecture.md)、[ADR-002](./adr/ADR-002-backend-owned-sqlite-storage-boundary.md)、[ADR-003](./adr/ADR-003-reference-only-secret-storage-boundary.md)、[ADR-004](./adr/ADR-004-rdiag-style-ai-provider-profiles-and-local-credentials.md)
 

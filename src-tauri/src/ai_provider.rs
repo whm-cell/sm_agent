@@ -283,9 +283,7 @@ pub fn complete_chat_with_transport(
         return Err(AppError::network("AI provider response is too large."));
     }
     if !(200..=299).contains(&response.status) {
-        return Err(AppError::network(
-            "AI provider returned an unsupported HTTP status.",
-        ));
+        return Err(provider_status_error(response.status));
     }
 
     let payload: Value = serde_json::from_slice(&response.body)
@@ -304,6 +302,24 @@ pub fn complete_chat_with_transport(
         provider_ref: provider_ref(profile),
         content: content.to_string(),
     })
+}
+
+fn provider_status_error(status: u16) -> AppError {
+    match status {
+        401 | 403 => {
+            AppError::network("AI provider rejected the configured credentials or access policy.")
+        }
+        408 | 504 => AppError::network(
+            "AI provider request timed out; retry later or use local explanation.",
+        ),
+        429 => AppError::network(
+            "AI provider rate limit was reached; wait before retrying or use local explanation.",
+        ),
+        500..=599 => AppError::network(
+            "AI provider is temporarily unavailable; retry later or use local explanation.",
+        ),
+        _ => AppError::network("AI provider returned an unsupported HTTP status."),
+    }
 }
 
 pub fn default_credentials_path(app: &AppHandle) -> Result<PathBuf, AppError> {
@@ -539,7 +555,13 @@ fn chat_completion_body(
         "model": profile.model,
         "stream": false,
         "temperature": 0.2,
-        "max_tokens": 800,
+        "max_tokens": 512,
+        "thinking": {
+            "type": "disabled"
+        },
+        "response_format": {
+            "type": "json_object"
+        },
         "messages": [
             {
                 "role": "system",
@@ -680,6 +702,8 @@ mod tests {
         assert_eq!(captured.api_key, "test-api-key");
         assert_eq!(captured.body["model"], profile.model);
         assert_eq!(captured.body["stream"], false);
+        assert_eq!(captured.body["thinking"]["type"], "disabled");
+        assert_eq!(captured.body["response_format"]["type"], "json_object");
         assert_eq!(captured.body["messages"][0]["role"], "system");
         assert_eq!(captured.body["messages"][1]["role"], "user");
         assert!(captured.body["messages"][1]["content"]
@@ -707,8 +731,70 @@ mod tests {
         let serialized = serde_json::to_string(&error).expect("error should serialize");
 
         assert_eq!(error.code, "NETWORK_ERROR");
+        assert!(error.message.contains("rate limit"));
+        assert!(error
+            .remediation
+            .as_deref()
+            .unwrap_or_default()
+            .contains("network"));
         assert!(!serialized.contains("test-api-key"));
         assert!(!serialized.contains("raw provider body"));
+    }
+
+    #[test]
+    fn provider_chat_completion_auth_error_is_user_facing_without_raw_body() {
+        let profile = test_profile();
+        let transport = FakeProviderTransport::with_status(
+            401,
+            "raw provider body with Authorization bearer test-api-key",
+        );
+
+        let error = complete_chat_with_transport(
+            &transport,
+            &profile,
+            "test-api-key",
+            "system instruction",
+            "user material",
+        )
+        .expect_err("auth provider status should fail closed");
+        let serialized = serde_json::to_string(&error).expect("error should serialize");
+
+        assert_eq!(error.code, "NETWORK_ERROR");
+        assert!(error.message.contains("credentials"));
+        assert!(!serialized.contains("test-api-key"));
+        assert!(!serialized.contains("raw provider body"));
+    }
+
+    #[test]
+    #[ignore = "requires MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE=1, ZAI_API_KEY, and external network"]
+    fn provider_live_zai_short_probe_with_reqwest_transport() {
+        if std::env::var("MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE")
+            .ok()
+            .as_deref()
+            != Some("1")
+        {
+            eprintln!("skipping live provider smoke; set MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE=1");
+            return;
+        }
+        let api_key = std::env::var(ZAI_API_KEY_ENV)
+            .expect("ZAI_API_KEY is required for live provider smoke");
+        let profile = default_profile();
+        let transport = ReqwestAiProviderTransport;
+
+        let result = complete_chat_with_transport(
+            &transport,
+            &profile,
+            &api_key,
+            "You are a connectivity probe. Return JSON only.",
+            "Return exactly this JSON object: {\"probe\":\"sm-agent-provider-ok\"}",
+        )
+        .expect("live Z.ai short probe should complete through reqwest transport");
+        let visible_result = format!("{} {}", result.provider_ref, result.content);
+
+        assert_eq!(result.provider_ref, provider_ref(&profile));
+        assert!(result.content.contains("sm-agent-provider-ok"));
+        assert!(!visible_result.contains(&api_key));
+        assert!(!visible_result.contains("Authorization"));
     }
 
     #[test]

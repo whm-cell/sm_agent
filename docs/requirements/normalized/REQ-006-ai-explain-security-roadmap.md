@@ -70,8 +70,10 @@ PRD 要求完成 MVP 中最容易产生安全边界问题的能力：AI 解释�
 - 已完成 fake provider call gate：`ai_explain(item_id, allowProviderCall=true)` 要求 AI explain enabled、Network enabled 和 provider key configured，成功时可通过本地 fake adapter 保存 provider ref `fake-provider-local` 的 mapped explanation；不发送真实外部 HTTP，不保存 raw provider payload。
 - 已完成真实 provider adapter skeleton：Tauri command 在显式 gate 满足时解析 key，调用 Z.ai/OpenAI-compatible chat-completions endpoint，返回 `network` side-effect，保存 provider ref `z-ai-openai-compatible:<profile>` 的 mapped safe report；fake transport fixtures 覆盖 request shape、response mapping、错误脱敏和 raw provider payload 不落库。
 - 已完成 provider UX/offline gate polish：Discover detail 显示 provider gate readiness、disabled/missing key/network disabled 说明、key source token 和最后一次 side-effect；browser preview 明确使用 fake provider fallback。
+- 已完成 live smoke harness：默认 ignored 的 Z.ai live smoke test 需要显式 `MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE=1`、本机 `ZAI_API_KEY` 和外网；新增 provider error fail-closed fixture，覆盖 provider 错误时 `explanations` 不落库且 key/raw body 不泄漏。2026-06-17 显式 live explain success smoke 通过，request 使用 JSON object mode、`thinking.type=disabled` 和 bounded token budget，safe mapper 支持 fixed fields、常见 alias 和嵌套 wrapper。
+- 已完成 rate-limit/offline fail-closed validation：provider 429/auth/timeout/5xx/status error 使用脱敏 user-facing message，429 明确 rate-limit remediation；transport/offline failure 不写 `explanations`，不泄漏 key 或 raw provider body。
 - 已完成最小风险展示：Discover detail 显示 safe preview 和最近 explanation，Dashboard 汇总 saved explanation risk counts。
-- 尚未完成真实 provider live/offline command smoke、MVP release-candidate smoke 和路线图收口。
+- 尚未完成 MVP release-candidate smoke 和路线图收口。
 
 ## 关联工作流
 
