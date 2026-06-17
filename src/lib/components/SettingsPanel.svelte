@@ -1,26 +1,31 @@
 <script lang="ts">
   import { Database, KeyRound, RotateCcw, Save, Trash2 } from '@lucide/svelte';
+  import { onMount } from 'svelte';
   import StatusBadge from '$lib/components/StatusBadge.svelte';
+  import { supportedLocales, t } from '$lib/i18n/i18n.svelte';
+  import { appErrorMessage, storageMessageLabel } from '$lib/i18n/labels';
   import {
     clearProviderKey,
     loadSettings,
     resetSettings,
     saveProviderKey,
     saveSettings,
+    setSettingsLocale,
     setProviderKeyDraft,
     settingsStore
   } from '$lib/stores/settings.svelte';
+  import type { AppLocale } from '$lib/types/ipc';
 
-  $effect(() => {
+  onMount(() => {
     void loadSettings();
   });
 </script>
 
-<section class="settings-panel" aria-label="Settings">
+<section class="settings-panel" aria-label={t('settings.title')}>
   <div class="panel-heading">
     <div>
-      <h2>Settings</h2>
-      <p>{settingsStore.source === 'tauri' ? 'Tauri command boundary' : 'Browser preview fallback'}</p>
+      <h2>{t('settings.title')}</h2>
+      <p>{settingsStore.source === 'tauri' ? t('app.tauriBoundary') : t('app.browserPreviewFallback')}</p>
     </div>
     {#if settingsStore.state}
       <StatusBadge status={settingsStore.state.storage.health === 'ok' ? 'ok' : 'unknown'} />
@@ -28,110 +33,122 @@
   </div>
 
   {#if settingsStore.loading && !settingsStore.state}
-    <div class="panel">Loading settings...</div>
+    <div class="panel">{t('settings.loading')}</div>
   {:else if settingsStore.error}
     <div class="error-panel" role="alert">
       <strong>{settingsStore.error.code}</strong>
-      <p>{settingsStore.error.message}</p>
+      <p>{appErrorMessage(settingsStore.error)}</p>
     </div>
   {:else if settingsStore.state && settingsStore.draft}
-    <section class="storage-card" aria-label="Storage">
+    <section class="storage-card" aria-label={t('settings.storage')}>
       <div class="panel-title">
         <Database size={16} aria-hidden="true" />
-        <h3>Storage</h3>
+        <h3>{t('settings.storage')}</h3>
       </div>
       <dl>
         <div>
-          <dt>Database</dt>
+          <dt>{t('settings.database')}</dt>
           <dd>{settingsStore.state.storage.databaseFileName}</dd>
         </div>
         <div>
-          <dt>Schema</dt>
+          <dt>{t('settings.schema')}</dt>
           <dd>{settingsStore.state.storage.schemaVersion}</dd>
         </div>
         <div>
-          <dt>Updated</dt>
+          <dt>{t('settings.updated')}</dt>
           <dd>{settingsStore.state.settings.updatedAt}</dd>
         </div>
       </dl>
-      <p>{settingsStore.state.storage.message}</p>
+      <p>{storageMessageLabel(settingsStore.state.storage.message)}</p>
     </section>
 
-    <section class="settings-grid" aria-label="Local settings form">
+    <section class="settings-grid" aria-label={t('settings.localForm')}>
       <label>
-        <span>Network</span>
+        <span>{t('settings.language')}</span>
+        <select
+          value={settingsStore.draft.locale}
+          onchange={(event) => setSettingsLocale(event.currentTarget.value as AppLocale)}
+        >
+          {#each supportedLocales as locale}
+            <option value={locale}>{locale === 'zh-CN' ? t('locale.zhCN') : t('locale.enUS')}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label>
+        <span>{t('settings.network')}</span>
         <input bind:checked={settingsStore.draft.networkEnabled} type="checkbox" />
       </label>
 
       <label>
-        <span>Manual sync</span>
+        <span>{t('settings.manualSync')}</span>
         <input bind:checked={settingsStore.draft.manualSyncOnly} type="checkbox" />
       </label>
 
       <label>
-        <span>AI explain</span>
+        <span>{t('settings.aiExplain')}</span>
         <input bind:checked={settingsStore.draft.aiExplainEnabled} type="checkbox" />
       </label>
 
       <label>
-        <span>Cache TTL</span>
+        <span>{t('settings.cacheTtl')}</span>
         <input bind:value={settingsStore.draft.cacheTtlMinutes} min="5" max="10080" step="5" type="number" />
       </label>
 
       <label>
-        <span>Safe output</span>
+        <span>{t('settings.safeOutput')}</span>
         <select bind:value={settingsStore.draft.safeOutputPolicy}>
-          <option value="bounded">Bounded</option>
-          <option value="redactedOnly">Redacted only</option>
+          <option value="bounded">{t('settings.safeOutputBounded')}</option>
+          <option value="redactedOnly">{t('settings.safeOutputRedactedOnly')}</option>
         </select>
       </label>
     </section>
 
-    <section class="secret-grid" aria-label="Secret status">
+    <section class="secret-grid" aria-label={t('settings.secretStatus')}>
       <article>
-        <span>AI provider key</span>
-        <strong>{settingsStore.state.settings.secrets.aiProviderKeyConfigured ? 'Configured' : 'Missing'}</strong>
+        <span>{t('settings.aiProviderKey')}</span>
+        <strong>{settingsStore.state.settings.secrets.aiProviderKeyConfigured ? t('settings.configured') : t('settings.missing')}</strong>
       </article>
       <article>
-        <span>GitHub token</span>
-        <strong>{settingsStore.state.settings.secrets.githubTokenConfigured ? 'Configured' : 'Missing'}</strong>
+        <span>{t('settings.githubToken')}</span>
+        <strong>{settingsStore.state.settings.secrets.githubTokenConfigured ? t('settings.configured') : t('settings.missing')}</strong>
       </article>
       <article>
-        <span>MCP auth token</span>
-        <strong>{settingsStore.state.settings.secrets.mcpAuthTokenConfigured ? 'Configured' : 'Missing'}</strong>
+        <span>{t('settings.mcpAuthToken')}</span>
+        <strong>{settingsStore.state.settings.secrets.mcpAuthTokenConfigured ? t('settings.configured') : t('settings.missing')}</strong>
       </article>
     </section>
 
     {#if settingsStore.providerStatus}
-      <section class="provider-card" aria-label="AI provider key source">
+      <section class="provider-card" aria-label={t('settings.providerKeySource')}>
         <div class="panel-title">
           <KeyRound size={16} aria-hidden="true" />
-          <h3>AI Provider</h3>
+          <h3>{t('settings.aiProvider')}</h3>
           <StatusBadge status={settingsStore.providerStatus.key.configured ? 'ok' : 'manualOnly'} />
         </div>
 
         <dl>
           <div>
-            <dt>Profile</dt>
+            <dt>{t('settings.profile')}</dt>
             <dd>{settingsStore.providerStatus.activeProfile.id}</dd>
           </div>
           <div>
-            <dt>Model</dt>
+            <dt>{t('settings.model')}</dt>
             <dd>{settingsStore.providerStatus.activeProfile.model}</dd>
           </div>
           <div>
-            <dt>Key source</dt>
+            <dt>{t('settings.keySource')}</dt>
             <dd>{settingsStore.providerStatus.key.sourceToken}</dd>
           </div>
           <div>
-            <dt>Local file</dt>
+            <dt>{t('settings.localFile')}</dt>
             <dd>{settingsStore.providerStatus.key.localFileName}</dd>
           </div>
         </dl>
 
         <div class="provider-form">
           <label>
-            <span>API key</span>
+            <span>{t('settings.apiKey')}</span>
             <input
               autocomplete="off"
               type="password"
@@ -148,11 +165,11 @@
               disabled={settingsStore.saving || settingsStore.providerKeyDraft.trim().length === 0}
             >
               <Save size={16} aria-hidden="true" />
-              Save key
+              {t('settings.saveKey')}
             </button>
             <button type="button" onclick={() => clearProviderKey()} disabled={settingsStore.saving}>
               <Trash2 size={16} aria-hidden="true" />
-              Clear
+              {t('settings.clear')}
             </button>
           </div>
         </div>
@@ -162,11 +179,11 @@
     <div class="actions">
       <button type="button" onclick={() => resetSettings()} disabled={settingsStore.saving}>
         <RotateCcw size={16} aria-hidden="true" />
-        Reset
+        {t('settings.reset')}
       </button>
       <button class="primary" type="button" onclick={() => saveSettings()} disabled={settingsStore.saving}>
         <Save size={16} aria-hidden="true" />
-        Save
+        {t('settings.save')}
       </button>
     </div>
   {/if}

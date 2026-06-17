@@ -9,14 +9,29 @@ use crate::sources;
 
 const SAMPLE_MCP_ITEM_ID: &str = "sample-mcp-filesystem";
 const SAMPLE_SKILL_ITEM_ID: &str = "sample-agent-skill-browser";
-const DEFAULT_SEARCH_LIMIT: usize = 50;
-const MAX_SEARCH_LIMIT: usize = 100;
+const DEFAULT_SEARCH_LIMIT: usize = 250;
+const MAX_SEARCH_LIMIT: usize = 500;
 const MAX_CATALOG_ID_LENGTH: usize = 120;
 const MAX_CATALOG_NAME_LENGTH: usize = 120;
 const MAX_CATALOG_SUMMARY_LENGTH: usize = 500;
 const MAX_SEARCH_QUERY_LENGTH: usize = 120;
 const MAX_METADATA_INSIGHT_ITEMS: usize = 8;
 const MAX_METADATA_INSIGHT_LENGTH: usize = 120;
+const EXACT_NAME_MATCH_SCORE: u32 = 1_200;
+const NAME_PHRASE_MATCH_SCORE: u32 = 900;
+const NAME_TOKEN_MATCH_SCORE: u32 = 120;
+const SUMMARY_PHRASE_MATCH_SCORE: u32 = 500;
+const SUMMARY_TOKEN_MATCH_SCORE: u32 = 40;
+const CAPABILITY_PHRASE_MATCH_SCORE: u32 = 650;
+const CAPABILITY_TOKEN_MATCH_SCORE: u32 = 90;
+const SOURCE_PHRASE_MATCH_SCORE: u32 = 200;
+const SOURCE_TOKEN_MATCH_SCORE: u32 = 20;
+const METADATA_PHRASE_MATCH_SCORE: u32 = 250;
+const METADATA_TOKEN_MATCH_SCORE: u32 = 25;
+const SAFETY_PHRASE_MATCH_SCORE: u32 = 120;
+const SAFETY_TOKEN_MATCH_SCORE: u32 = 10;
+const ITEM_TYPE_MATCH_SCORE: u32 = 80;
+const MAX_SEARCH_MATCHED_FIELDS: usize = 6;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -60,6 +75,14 @@ pub struct CatalogMetadataSummary {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct CatalogSearchRank {
+    pub score: u32,
+    pub matched_fields: Vec<String>,
+    pub rank_reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct CatalogItemRecord {
     pub id: String,
     pub source_id: String,
@@ -68,6 +91,8 @@ pub struct CatalogItemRecord {
     pub item_type: CatalogItemType,
     pub summary: String,
     pub metadata: CatalogMetadataSummary,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub search_rank: Option<CatalogSearchRank>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -148,26 +173,62 @@ pub fn search_catalog(
         .unwrap_or(DEFAULT_SEARCH_LIMIT)
         .min(MAX_SEARCH_LIMIT);
     let query_lower = query.to_ascii_lowercase();
+    let query_tokens = tokenize_search_query(&query_lower);
     let all_items = list_catalog(conn)?.items;
 
-    let filtered = all_items
+    if query_lower.is_empty() {
+        let filtered = all_items
+            .into_iter()
+            .filter(|item| {
+                if let Some(item_type) = &request.item_type {
+                    if &item.item_type != item_type {
+                        return false;
+                    }
+                }
+
+                if let Some(source_id) = &source_id {
+                    if &item.source_id != source_id {
+                        return false;
+                    }
+                }
+
+                true
+            })
+            .take(limit)
+            .collect();
+
+        return Ok(to_state(filtered));
+    }
+
+    let mut ranked_items = all_items
         .into_iter()
-        .filter(|item| {
+        .filter_map(|item| {
             if let Some(item_type) = &request.item_type {
                 if &item.item_type != item_type {
-                    return false;
+                    return None;
                 }
             }
 
             if let Some(source_id) = &source_id {
                 if &item.source_id != source_id {
-                    return false;
+                    return None;
                 }
             }
 
-            query_lower.is_empty() || item_matches_query(item, &query_lower)
+            let score = score_catalog_item(&item, &query_lower, &query_tokens);
+            if score.score == 0 {
+                None
+            } else {
+                Some(RankedCatalogItem { item, score })
+            }
         })
+        .collect::<Vec<_>>();
+
+    ranked_items.sort_by(compare_ranked_items);
+    let filtered = ranked_items
+        .into_iter()
         .take(limit)
+        .map(|ranked| ranked.into_catalog_item())
         .collect();
 
     Ok(to_state(filtered))
@@ -372,6 +433,7 @@ fn catalog_from_raw(raw: RawCatalogRow) -> Result<CatalogItemRecord, AppError> {
         item_type,
         summary: redaction::redact_for_display(&raw.summary),
         metadata,
+        search_rank: None,
         created_at: raw.created_at,
         updated_at: raw.updated_at,
     })
@@ -402,7 +464,17 @@ fn metadata_summary(metadata_json: &str, item_type: &CatalogItemType) -> Catalog
 fn capability_summary(object: &serde_json::Map<String, Value>) -> Vec<String> {
     let mut capabilities = Vec::new();
 
-    for key in ["capability", "capabilities", "packageNames", "topics"] {
+    for key in [
+        "capability",
+        "capabilities",
+        "keywords",
+        "domains",
+        "tools",
+        "useCases",
+        "headings",
+        "packageNames",
+        "topics",
+    ] {
         if let Some(value) = object.get(key) {
             for text in metadata_values(value) {
                 push_unique(&mut capabilities, text);
@@ -645,10 +717,281 @@ fn validate_search_source_id(source_id: &str) -> Result<String, AppError> {
     Ok(source_id.trim().to_string())
 }
 
-fn item_matches_query(item: &CatalogItemRecord, query_lower: &str) -> bool {
-    let haystack =
-        format!("{} {} {}", item.name, item.summary, item.source_label).to_ascii_lowercase();
-    haystack.contains(query_lower)
+#[derive(Debug, Clone)]
+struct SearchScore {
+    score: u32,
+    matched_fields: Vec<String>,
+    exact_name_match: bool,
+    name_token_hits: usize,
+    quality_tie_breaker: u32,
+}
+
+impl SearchScore {
+    fn new(item: &CatalogItemRecord) -> Self {
+        Self {
+            score: 0,
+            matched_fields: Vec::new(),
+            exact_name_match: false,
+            name_token_hits: 0,
+            quality_tie_breaker: metadata_quality_tie_breaker(item),
+        }
+    }
+
+    fn add_field(&mut self, field: &str) {
+        if self.matched_fields.len() >= MAX_SEARCH_MATCHED_FIELDS {
+            return;
+        }
+        if !self.matched_fields.iter().any(|item| item == field) {
+            self.matched_fields.push(field.to_string());
+        }
+    }
+
+    fn into_rank(self) -> CatalogSearchRank {
+        let rank_reason = rank_reason(&self.matched_fields, self.exact_name_match);
+        CatalogSearchRank {
+            score: self.score,
+            matched_fields: self.matched_fields,
+            rank_reason,
+        }
+    }
+}
+
+struct RankedCatalogItem {
+    item: CatalogItemRecord,
+    score: SearchScore,
+}
+
+impl RankedCatalogItem {
+    fn into_catalog_item(mut self) -> CatalogItemRecord {
+        self.item.search_rank = Some(self.score.into_rank());
+        self.item
+    }
+}
+
+fn compare_ranked_items(left: &RankedCatalogItem, right: &RankedCatalogItem) -> std::cmp::Ordering {
+    right
+        .score
+        .score
+        .cmp(&left.score.score)
+        .then_with(|| {
+            right
+                .score
+                .exact_name_match
+                .cmp(&left.score.exact_name_match)
+        })
+        .then_with(|| right.score.name_token_hits.cmp(&left.score.name_token_hits))
+        .then_with(|| {
+            right
+                .score
+                .quality_tie_breaker
+                .cmp(&left.score.quality_tie_breaker)
+        })
+        .then_with(|| {
+            left.item
+                .name
+                .to_ascii_lowercase()
+                .cmp(&right.item.name.to_ascii_lowercase())
+        })
+        .then_with(|| left.item.id.cmp(&right.item.id))
+}
+
+fn score_catalog_item(
+    item: &CatalogItemRecord,
+    query_lower: &str,
+    query_tokens: &[String],
+) -> SearchScore {
+    let mut score = SearchScore::new(item);
+    let name_lower = item.name.to_ascii_lowercase();
+
+    if name_lower == query_lower {
+        score.score += EXACT_NAME_MATCH_SCORE;
+        score.exact_name_match = true;
+        score.add_field("name");
+    }
+
+    score_text_field(
+        &mut score,
+        "name",
+        &item.name,
+        query_lower,
+        query_tokens,
+        NAME_PHRASE_MATCH_SCORE,
+        NAME_TOKEN_MATCH_SCORE,
+    );
+    score.name_token_hits = matching_token_count(&name_lower, query_tokens);
+
+    score_text_field(
+        &mut score,
+        "summary",
+        &item.summary,
+        query_lower,
+        query_tokens,
+        SUMMARY_PHRASE_MATCH_SCORE,
+        SUMMARY_TOKEN_MATCH_SCORE,
+    );
+    score_text_field(
+        &mut score,
+        "source",
+        &item.source_label,
+        query_lower,
+        query_tokens,
+        SOURCE_PHRASE_MATCH_SCORE,
+        SOURCE_TOKEN_MATCH_SCORE,
+    );
+
+    for capability in &item.metadata.capabilities {
+        score_text_field(
+            &mut score,
+            "capabilities",
+            capability,
+            query_lower,
+            query_tokens,
+            CAPABILITY_PHRASE_MATCH_SCORE,
+            CAPABILITY_TOKEN_MATCH_SCORE,
+        );
+    }
+    for key in &item.metadata.keys {
+        score_text_field(
+            &mut score,
+            "metadata",
+            key,
+            query_lower,
+            query_tokens,
+            METADATA_PHRASE_MATCH_SCORE,
+            METADATA_TOKEN_MATCH_SCORE,
+        );
+    }
+    for fact in &item.metadata.provenance {
+        score_text_field(
+            &mut score,
+            "metadata",
+            &fact.label,
+            query_lower,
+            query_tokens,
+            METADATA_PHRASE_MATCH_SCORE,
+            METADATA_TOKEN_MATCH_SCORE,
+        );
+        score_text_field(
+            &mut score,
+            "metadata",
+            &fact.value,
+            query_lower,
+            query_tokens,
+            METADATA_PHRASE_MATCH_SCORE,
+            METADATA_TOKEN_MATCH_SCORE,
+        );
+    }
+    for safety in &item.metadata.safety {
+        score_text_field(
+            &mut score,
+            "safety",
+            safety,
+            query_lower,
+            query_tokens,
+            SAFETY_PHRASE_MATCH_SCORE,
+            SAFETY_TOKEN_MATCH_SCORE,
+        );
+    }
+
+    score_item_type(&mut score, &item.item_type, query_tokens);
+    score
+}
+
+fn score_text_field(
+    score: &mut SearchScore,
+    field: &str,
+    text: &str,
+    query_lower: &str,
+    query_tokens: &[String],
+    phrase_score: u32,
+    token_score: u32,
+) {
+    if text.trim().is_empty() {
+        return;
+    }
+    let text_lower = text.to_ascii_lowercase();
+
+    if !query_lower.is_empty() && text_lower.contains(query_lower) {
+        score.score += phrase_score;
+        score.add_field(field);
+    }
+
+    let token_hits = matching_token_count(&text_lower, query_tokens);
+    if token_hits > 0 {
+        score.score += token_score.saturating_mul(token_hits as u32);
+        score.add_field(field);
+    }
+}
+
+fn score_item_type(score: &mut SearchScore, item_type: &CatalogItemType, query_tokens: &[String]) {
+    let matched = query_tokens.iter().any(|token| match item_type {
+        CatalogItemType::AgentSkill => token == "skill" || token == "skills" || token == "agent",
+        CatalogItemType::McpServer => {
+            token == "mcp" || token == "server" || token == "servers" || token == "tool"
+        }
+    });
+
+    if matched {
+        score.score += ITEM_TYPE_MATCH_SCORE;
+        score.add_field("itemType");
+    }
+}
+
+fn matching_token_count(text_lower: &str, query_tokens: &[String]) -> usize {
+    query_tokens
+        .iter()
+        .filter(|token| text_lower.contains(token.as_str()))
+        .count()
+}
+
+fn tokenize_search_query(query_lower: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    for token in query_lower
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .map(str::trim)
+        .filter(|token| token.len() >= 2)
+    {
+        let token = token.to_string();
+        if !tokens.contains(&token) {
+            tokens.push(token);
+        }
+    }
+    tokens
+}
+
+fn metadata_quality_tie_breaker(item: &CatalogItemRecord) -> u32 {
+    let capability_score = item.metadata.capabilities.len() as u32 * 3;
+    let provenance_score = item.metadata.provenance.len() as u32 * 2;
+    let key_score = item.metadata.keys.len() as u32;
+    capability_score + provenance_score + key_score
+}
+
+fn rank_reason(matched_fields: &[String], exact_name_match: bool) -> String {
+    if exact_name_match {
+        return "Exact name match; matched safe catalog fields.".to_string();
+    }
+
+    if matched_fields.is_empty() {
+        return "Matched safe catalog fields.".to_string();
+    }
+
+    let labels = matched_fields
+        .iter()
+        .take(3)
+        .map(|field| match field.as_str() {
+            "name" => "name",
+            "summary" => "summary",
+            "capabilities" => "capabilities",
+            "source" => "source",
+            "metadata" => "metadata",
+            "safety" => "safety notes",
+            "itemType" => "item type",
+            _ => "catalog fields",
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    format!("Matched {labels}.")
 }
 
 fn requirement_ids() -> Vec<String> {
@@ -712,6 +1055,125 @@ mod tests {
 
         assert_eq!(state.summary.total, 1);
         assert_eq!(state.items[0].item_type, CatalogItemType::AgentSkill);
+        let rank = state.items[0]
+            .search_rank
+            .as_ref()
+            .expect("searched item should include rank evidence");
+        assert!(rank.score > 0);
+        assert!(rank.matched_fields.contains(&"name".to_string()));
+    }
+
+    #[test]
+    fn catalog_search_ranks_skill_aware_quality_corpus() {
+        let path = storage::test_database_path("catalog-search-quality");
+        let conn = storage::open_database(&path).expect("test database should open");
+        seed_search_quality_catalog(&conn);
+
+        for (query, expected_id) in [
+            ("browser automation", "fixture-browser-automation"),
+            ("design review", "fixture-design-review"),
+            ("pdf extract", "fixture-pdf-extract"),
+            ("github pr comments", "fixture-github-comments"),
+            ("accessibility audit", "fixture-accessibility-material"),
+        ] {
+            let state = search_catalog(
+                &conn,
+                CatalogSearchRequest {
+                    query: Some(query.to_string()),
+                    item_type: None,
+                    source_id: None,
+                    limit: Some(10),
+                },
+            )
+            .expect("catalog search should rank quality fixtures");
+
+            assert_eq!(
+                state.items.first().map(|item| item.id.as_str()),
+                Some(expected_id),
+                "query {query:?} should rank the intended fixture first"
+            );
+            let rank = state.items[0]
+                .search_rank
+                .as_ref()
+                .expect("ranked search result should include rank evidence");
+            assert!(rank.matched_fields.contains(&"capabilities".to_string()));
+            assert!(!rank.rank_reason.contains("/Users"));
+            assert!(!rank.rank_reason.to_ascii_lowercase().contains("token"));
+        }
+    }
+
+    #[test]
+    fn catalog_search_keeps_filters_limits_and_empty_query_listing() {
+        let path = storage::test_database_path("catalog-search-filters-limit");
+        let conn = storage::open_database(&path).expect("test database should open");
+        seed_search_quality_catalog(&conn);
+
+        let filtered = search_catalog(
+            &conn,
+            CatalogSearchRequest {
+                query: Some("github".to_string()),
+                item_type: Some(CatalogItemType::McpServer),
+                source_id: None,
+                limit: Some(1),
+            },
+        )
+        .expect("catalog search should apply type filter");
+        assert_eq!(filtered.summary.total, 1);
+        assert_eq!(filtered.items[0].id, "fixture-github-metadata");
+        assert!(filtered.items[0].search_rank.is_some());
+
+        let listed = search_catalog(
+            &conn,
+            CatalogSearchRequest {
+                query: None,
+                item_type: None,
+                source_id: None,
+                limit: Some(2),
+            },
+        )
+        .expect("empty catalog search should list cached items");
+        assert_eq!(listed.summary.total, 2);
+        assert!(listed.items.iter().all(|item| item.search_rank.is_none()));
+    }
+
+    #[test]
+    fn catalog_search_empty_query_default_lists_more_than_fifty_items() {
+        let path = storage::test_database_path("catalog-search-default-limit");
+        let conn = storage::open_database(&path).expect("test database should open");
+        sources::seed_default_sources(&conn).expect("default sources should seed");
+
+        for index in 0..142 {
+            upsert_catalog_item(
+                &conn,
+                CatalogItemDraft {
+                    id: format!("bulk-skill-{index:03}"),
+                    source_id: "local-agent-skills".to_string(),
+                    name: format!("Bulk Skill {index:03}"),
+                    item_type: CatalogItemType::AgentSkill,
+                    summary: "Bulk skill metadata fixture.".to_string(),
+                    metadata: json!({
+                        "adapter": "bulkSearchLimitFixture",
+                        "capabilities": ["search", "listing"]
+                    }),
+                },
+            )
+            .expect("bulk fixture item should upsert");
+        }
+
+        let listed = search_catalog(
+            &conn,
+            CatalogSearchRequest {
+                query: None,
+                item_type: None,
+                source_id: None,
+                limit: None,
+            },
+        )
+        .expect("empty catalog search should use the default listing limit");
+
+        assert_eq!(listed.summary.total, 142);
+        assert_eq!(listed.summary.agent_skills, 142);
+        assert!(listed.items.iter().all(|item| item.search_rank.is_none()));
     }
 
     #[test]
@@ -806,5 +1268,110 @@ mod tests {
         assert!(!visible_metadata.contains("super-secret"));
         assert!(!visible_metadata.contains("api_key"));
         assert!(!visible_metadata.contains("secretNote"));
+    }
+
+    fn seed_search_quality_catalog(conn: &Connection) {
+        sources::seed_default_sources(conn).expect("default sources should seed");
+        upsert_quality_item(
+            conn,
+            "fixture-browser-automation",
+            "local-agent-skills",
+            "Remote Session Helper",
+            CatalogItemType::AgentSkill,
+            "Coordinates repeatable web research sessions.",
+            vec!["browser", "automation", "playwright"],
+        );
+        upsert_quality_item(
+            conn,
+            "fixture-browser-bookmarks",
+            "local-agent-skills",
+            "Browser Bookmark Skill",
+            CatalogItemType::AgentSkill,
+            "Stores browser bookmarks for later review.",
+            vec!["bookmarks"],
+        );
+        upsert_quality_item(
+            conn,
+            "fixture-design-review",
+            "local-agent-skills",
+            "Interface Critic",
+            CatalogItemType::AgentSkill,
+            "Reviews layout polish without executing scripts.",
+            vec!["design", "review", "ui"],
+        );
+        upsert_quality_item(
+            conn,
+            "fixture-pdf-extract",
+            "official-mcp-registry",
+            "Document Text MCP",
+            CatalogItemType::McpServer,
+            "Processes local documents through cached metadata.",
+            vec!["pdf", "extract", "ocr"],
+        );
+        upsert_quality_item(
+            conn,
+            "fixture-github-comments",
+            "local-agent-skills",
+            "Repository Review Assistant",
+            CatalogItemType::AgentSkill,
+            "Helps review pull request discussions.",
+            vec!["github", "pr", "comments"],
+        );
+        upsert_quality_item(
+            conn,
+            "fixture-github-metadata",
+            "official-mcp-registry",
+            "GitHub Repository MCP",
+            CatalogItemType::McpServer,
+            "Reads repository metadata.",
+            vec!["github"],
+        );
+        upsert_catalog_item(
+            conn,
+            CatalogItemDraft {
+                id: "fixture-accessibility-material".to_string(),
+                source_id: "local-agent-skills".to_string(),
+                name: "Interface Compliance Helper".to_string(),
+                item_type: CatalogItemType::AgentSkill,
+                summary: "Reviews interface evidence.".to_string(),
+                metadata: json!({
+                    "adapter": "searchQualityFixture",
+                    "keywords": ["accessibility audit"],
+                    "domains": ["mobile usability"],
+                    "tools": ["axe"],
+                    "sourceReputation": "fixture"
+                }),
+            },
+        )
+        .expect("quality fixture should upsert");
+    }
+
+    fn upsert_quality_item(
+        conn: &Connection,
+        id: &str,
+        source_id: &str,
+        name: &str,
+        item_type: CatalogItemType,
+        summary: &str,
+        capabilities: Vec<&str>,
+    ) {
+        upsert_catalog_item(
+            conn,
+            CatalogItemDraft {
+                id: id.to_string(),
+                source_id: source_id.to_string(),
+                name: name.to_string(),
+                item_type,
+                summary: summary.to_string(),
+                metadata: json!({
+                    "adapter": "searchQualityFixture",
+                    "capabilities": capabilities,
+                    "sourceReputation": "fixture",
+                    "safeExamplePath": "/Users/alice/.codex/skills/demo",
+                    "tokenLikeFixture": "token=abc123"
+                }),
+            },
+        )
+        .expect("quality fixture should upsert");
     }
 }

@@ -2,12 +2,12 @@
 
 更新时间：2026-06-17
 状态：project planning standard
-Requirement IDs：REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006
-Workstream IDs：WS-01, WS-02, WS-03, WS-04, WS-05, WS-06
+Requirement IDs：REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007
+Workstream IDs：WS-01, WS-02, WS-03, WS-04, WS-05, WS-06, WS-07
 
 ## 作用
 
-本矩阵定义 `MCP Skills Browser` 每个阶段的验证入口。STAGE-00 已创建 Tauri/SvelteKit/Rust 业务骨架，后续阶段在此基础上逐步补齐 storage、adapter、job、AI explain、安全检查和 post-MVP packaging。
+本矩阵定义 `MCP Skills Browser` 每个阶段的验证入口。STAGE-00 已创建 Tauri/SvelteKit/Rust 业务骨架，后续阶段在此基础上逐步补齐 storage、adapter、job、AI explain、安全检查、post-MVP packaging、search quality 和 Chinese-first i18n。
 
 ## Always-On Governance Checks
 
@@ -33,6 +33,8 @@ git diff --check
 | STAGE-05 | AI explain redaction tests; prompt-boundary tests; risk scanner fixtures; provider key not returned to frontend; rdiag-style provider profile/key source fixtures; material-only local explanation persistence; fake/real provider adapter fixtures; provider error fail-closed fixture; provider UX/offline gate; Activity visibility; Dashboard risk summary; MVP acceptance checklist; explicit live provider smoke; release-candidate smoke | passed; provider-free material boundary, local persistence, Activity detail, Dashboard risk summary, provider key source status, MVP checklist, fake provider gate, real adapter fake-transport tests, provider error no-save fixture, transport/offline fail-closed fixture, provider UX gate, live smoke harness, Z.ai live explain success smoke, release smoke and roadmap closure passed |
 | STAGE-06 | `pnpm beta:package`; generated macOS `.app` tarball; manifest with source commit/dirty marker/bundle digest; SHA-256 checksum; install notes; release notes; no signing/notarization/upload/client config write | passed; post-MVP `未绑定` local unsigned beta package generated under ignored `dist/beta/` |
 | STAGE-07 | `pnpm beta:signing:doctor`; manifest `signature` / `notarization` metadata; ad-hoc vs Developer ID signed distinction; no upload/no notarization default path | passed readiness implementation; blocked on local Developer ID Application certificate and notary profile |
+| STAGE-08 | `catalog_search` ranking contract tests; skill metadata enrichment fixtures; Open Skills metadata source fake fixtures; fixed search-quality corpus; rank reason DTO/UI smoke; Discover favorite/AI material bridge regression; no `npx skills find` / install / shell / provider default ranking | passed; implementation and `pnpm release:smoke` closure verified |
+| STAGE-09 | settings locale migration/default `zh-CN`; typed IPC DTO; frontend message catalog; core UI Chinese copy; frontend mapping for known local product messages; responsive smoke; Settings `en-US` fallback smoke; no external translation/provider/default metadata translation | passed |
 
 ## Planned Command Families
 
@@ -88,6 +90,8 @@ STAGE-01 已落地命令：
 - STAGE-05 release-candidate smoke：`pnpm release:smoke` runs default local/offline-safe product checks, Tauri debug build smoke, governance checks, whitespace and secret scan. Browser responsive evidence is captured with local static build + Chrome DevTools Protocol at 1280px and 390px; both viewports passed with `scrollWidth == clientWidth`.
 - STAGE-06 local beta package：`pnpm beta:package` runs `pnpm release:smoke`, builds an unsigned debug macOS `.app` bundle with a Tauri config override, and writes tarball/checksum/manifest/release notes/install notes under ignored `dist/beta/`. 2026-06-17 passed; artifact `dist/beta/mcp-skills-browser-0.0.0-local-beta-20260617T062118Z.tar.gz`.
 - STAGE-07 signing readiness：`pnpm beta:signing:doctor` checks local `codesign`, `security`, `xcrun notarytool`, Developer ID Application identity and notary profile without contacting Apple services. `python3 scripts/package_beta_distribution.py --skip-smoke` verifies manifest signature metadata; 2026-06-17 evidence shows `signature.status=ad-hoc`, `distributionSigned=false`, `notarization.status=not-notarized`, `signingReady=false` and `notarizationReady=false`.
+- STAGE-08 skill-aware search and ranking：first implementation runs `cargo test --manifest-path src-tauri/Cargo.toml catalog::tests` for ranking contract/search-quality fixtures and `cargo test --manifest-path src-tauri/Cargo.toml adapters::tests` for enriched skill material parsing. Open Skills metadata source implementation adds fake response fixtures, cache fallback, auth missing fail-closed, quality-signal mapping, and URL/SSRF boundary coverage through `source_parsers::tests`, `sources::tests`, `adapters::tests`, and `network::tests`. Closure adds `pnpm check`, `pnpm build`, `pnpm release:smoke`, and browser smoke for Discover queries such as browser automation, design review, pdf extract, and github pr comments, including detail/favorite/AI material regression.
+- STAGE-09 Chinese-first i18n：implementation runs `cargo test --manifest-path src-tauri/Cargo.toml settings::tests` for locale defaults/update/reset/migration, then `cargo test --manifest-path src-tauri/Cargo.toml`, `pnpm check`, `pnpm build`, requirements/governance/context/code-shape checks, 1280px/390px Chinese UI smoke for Dashboard/Discover/Favorites/Health/Settings, and Settings `en-US` fallback smoke.
 - Rust clippy with warnings denied when stable
 - storage/settings migration smoke
 - adapter/indexing fixtures

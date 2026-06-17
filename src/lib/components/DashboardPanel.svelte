@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Activity, Database, GitCompare, HeartPulse, Layers, ShieldAlert, Sparkles, Star } from '@lucide/svelte';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import { dashboardUnavailableLabel, dashboardUnavailableMessage } from '$lib/i18n/labels';
   import type { DashboardSummary } from '$lib/types/ipc';
 
   let { summary }: { summary: DashboardSummary } = $props();
@@ -8,64 +10,64 @@
   const latestActivityTime = $derived(
     cache.activity.latestTimestamp
       ? new Date(cache.activity.latestTimestamp).toLocaleTimeString()
-      : 'None'
+      : t('dashboard.none')
   );
   const sourceConfigText = $derived(
-    `${cache.sources.configured} configured · ${cache.sources.missing} missing · ${cache.sources.corrupt} corrupt`
+    `${cache.sources.configured} ${t('dashboard.configured')} · ${cache.sources.missing} ${t('dashboard.missing')} · ${cache.sources.corrupt} ${t('dashboard.corrupt')}`
   );
   const healthText = $derived(
-    `${cache.health.ok} ok · ${cache.health.broken} broken · ${cache.health.authRequired} auth · ${cache.health.unknown} unknown`
+    `${cache.health.ok} ${t('status.ok')} · ${cache.health.broken} ${t('dashboard.broken')} · ${cache.health.authRequired} ${t('dashboard.authRequired')} · ${cache.health.unknown} ${t('dashboard.unknown')}`
   );
   const versionText = $derived(
-    `${cache.versions.current} current · ${cache.versions.outdated} outdated · ${cache.versions.unknown} unknown`
+    `${cache.versions.current} ${t('dashboard.current')} · ${cache.versions.outdated} ${t('dashboard.outdated')} · ${cache.versions.unknown} ${t('dashboard.unknown')}`
   );
   const aiExplanationText = $derived(
-    `${cache.aiExplanations.high} high · ${cache.aiExplanations.medium} medium · ${cache.aiExplanations.low} low · ${cache.aiExplanations.unknown} unknown`
+    `${cache.aiExplanations.high} ${t('dashboard.high')} · ${cache.aiExplanations.medium} ${t('dashboard.medium')} · ${cache.aiExplanations.low} ${t('dashboard.low')} · ${cache.aiExplanations.unknown} ${t('dashboard.unknown')}`
   );
 </script>
 
-<section class="dashboard-panel" aria-label="Dashboard local cache summary">
-  <section class="metric-grid" aria-label="Local cache metrics">
+<section class="dashboard-panel" aria-label={t('dashboard.aria')}>
+  <section class="metric-grid" aria-label={t('dashboard.cacheMetrics')}>
     <article>
       <div class="metric-title">
         <Database size={18} aria-hidden="true" />
-        <span>Sources</span>
+        <span>{t('dashboard.sources')}</span>
       </div>
       <strong>{cache.sources.total}</strong>
-      <p>{cache.sources.enabled} enabled · {cache.sources.localOnly} local · {cache.sources.networkAllowed} network</p>
+      <p>{cache.sources.enabled} {t('dashboard.enabled')} · {cache.sources.localOnly} {t('dashboard.local')} · {cache.sources.networkAllowed} {t('dashboard.network')}</p>
     </article>
 
     <article>
       <div class="metric-title">
         <Layers size={18} aria-hidden="true" />
-        <span>Catalog</span>
+        <span>{t('dashboard.catalog')}</span>
       </div>
       <strong>{cache.catalog.total}</strong>
-      <p>{cache.catalog.mcpServers} MCP · {cache.catalog.agentSkills} skills · {cache.catalog.metadataKeys} keys</p>
+      <p>{cache.catalog.mcpServers} {t('dashboard.mcp')} · {cache.catalog.agentSkills} {t('dashboard.skills')} · {cache.catalog.metadataKeys} {t('dashboard.keys')}</p>
     </article>
 
     <article>
       <div class="metric-title">
         <Star size={18} aria-hidden="true" />
-        <span>Favorites</span>
+        <span>{t('dashboard.favorites')}</span>
       </div>
       <strong>{cache.favorites.total}</strong>
-      <p>{cache.favorites.tagged} tagged · {cache.favorites.coveragePercent}% coverage</p>
+      <p>{cache.favorites.tagged} {t('dashboard.tagged')} · {cache.favorites.coveragePercent}% {t('dashboard.coverage')}</p>
     </article>
 
     <article>
       <div class="metric-title">
         <Activity size={18} aria-hidden="true" />
-        <span>Activity</span>
+        <span>{t('activity.title')}</span>
       </div>
       <strong>{cache.activity.totalLoaded}</strong>
-      <p>{cache.activity.latestEventType ?? 'No events'} · {latestActivityTime}</p>
+      <p>{cache.activity.latestEventType ?? t('dashboard.noEvents')} · {latestActivityTime}</p>
     </article>
 
     <article>
       <div class="metric-title">
         <HeartPulse size={18} aria-hidden="true" />
-        <span>Health</span>
+        <span>{t('dashboard.health')}</span>
       </div>
       <strong>{cache.health.total}</strong>
       <p>{healthText}</p>
@@ -74,7 +76,7 @@
     <article>
       <div class="metric-title">
         <GitCompare size={18} aria-hidden="true" />
-        <span>Versions</span>
+        <span>{t('dashboard.versions')}</span>
       </div>
       <strong>{cache.versions.total}</strong>
       <p>{versionText}</p>
@@ -83,40 +85,40 @@
     <article>
       <div class="metric-title">
         <Sparkles size={18} aria-hidden="true" />
-        <span>AI Explanations</span>
+        <span>{t('dashboard.aiExplanations')}</span>
       </div>
       <strong>{cache.aiExplanations.total}</strong>
       <p>{aiExplanationText}</p>
     </article>
   </section>
 
-  <section class="detail-grid" aria-label="Dashboard readiness">
+  <section class="detail-grid" aria-label={t('dashboard.aria')}>
     <article>
-      <h2>Local Cache</h2>
+      <h2>{t('dashboard.localCache')}</h2>
       <dl>
         <div>
-          <dt>Source config</dt>
+          <dt>{t('dashboard.sourceConfig')}</dt>
           <dd>{sourceConfigText}</dd>
         </div>
         <div>
-          <dt>Generated</dt>
+          <dt>{t('dashboard.generated')}</dt>
           <dd>{new Date(summary.generatedAt).toLocaleTimeString()}</dd>
         </div>
         <div>
-          <dt>Command surface</dt>
-          <dd>{summary.commandGroups.length} typed groups</dd>
+          <dt>{t('dashboard.commandSurface')}</dt>
+          <dd>{summary.commandGroups.length} {t('dashboard.typedGroups')}</dd>
         </div>
       </dl>
     </article>
 
     <article>
-      <h2>Job Boundary</h2>
+      <h2>{t('dashboard.jobBoundary')}</h2>
       <div class="deferred-list">
         {#each cache.unavailable as item}
           <div>
             <ShieldAlert size={16} aria-hidden="true" />
-            <span>{item.label}</span>
-            <p>{item.message}</p>
+            <span>{dashboardUnavailableLabel(item.id, item.label)}</span>
+            <p>{dashboardUnavailableMessage(item.id, item.message)}</p>
           </div>
         {/each}
       </div>

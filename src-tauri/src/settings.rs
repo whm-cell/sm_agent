@@ -31,6 +31,31 @@ impl SafeOutputPolicy {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AppLocale {
+    #[serde(rename = "zh-CN")]
+    ZhCn,
+    #[serde(rename = "en-US")]
+    EnUs,
+}
+
+impl AppLocale {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::ZhCn => "zh-CN",
+            Self::EnUs => "en-US",
+        }
+    }
+
+    fn from_db(value: &str) -> Result<Self, AppError> {
+        match value {
+            "zh-CN" => Ok(Self::ZhCn),
+            "en-US" => Ok(Self::EnUs),
+            _ => Err(AppError::storage("Local settings are corrupt.")),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SecretStatus {
@@ -42,6 +67,7 @@ pub struct SecretStatus {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
+    pub locale: AppLocale,
     pub network_enabled: bool,
     pub manual_sync_only: bool,
     pub ai_explain_enabled: bool,
@@ -80,6 +106,7 @@ pub struct SettingsState {
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsUpdateRequest {
+    pub locale: Option<AppLocale>,
     pub network_enabled: Option<bool>,
     pub manual_sync_only: Option<bool>,
     pub ai_explain_enabled: Option<bool>,
@@ -90,6 +117,7 @@ pub struct SettingsUpdateRequest {
 impl AppSettings {
     pub fn defaults() -> Self {
         Self {
+            locale: AppLocale::ZhCn,
             network_enabled: false,
             manual_sync_only: true,
             ai_explain_enabled: false,
@@ -175,6 +203,9 @@ pub fn update_settings(
 ) -> Result<SettingsState, AppError> {
     let mut current = read_settings(conn)?;
 
+    if let Some(locale) = request.locale {
+        current.locale = locale;
+    }
     if let Some(network_enabled) = request.network_enabled {
         current.network_enabled = network_enabled;
     }
@@ -201,6 +232,7 @@ pub fn update_settings(
           ai_explain_enabled = ?3,
           cache_ttl_minutes = ?4,
           safe_output_policy = ?5,
+          locale = ?6,
           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         WHERE id = 1
         "#,
@@ -209,7 +241,8 @@ pub fn update_settings(
             bool_to_i64(current.manual_sync_only),
             bool_to_i64(current.ai_explain_enabled),
             current.cache_ttl_minutes,
-            current.safe_output_policy.as_str()
+            current.safe_output_policy.as_str(),
+            current.locale.as_str()
         ],
     )
     .map_err(|_| AppError::storage("Local settings could not be updated."))?;
@@ -227,6 +260,7 @@ pub fn reset_settings(conn: &Connection) -> Result<SettingsState, AppError> {
           ai_explain_enabled = 0,
           cache_ttl_minutes = 1440,
           safe_output_policy = 'bounded',
+          locale = 'zh-CN',
           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         WHERE id = 1
         "#,
@@ -247,6 +281,7 @@ fn read_settings(conn: &Connection) -> Result<AppSettings, AppError> {
               ai_explain_enabled,
               cache_ttl_minutes,
               safe_output_policy,
+              locale,
               updated_at
             FROM app_settings
             WHERE id = 1
@@ -260,6 +295,7 @@ fn read_settings(conn: &Connection) -> Result<AppSettings, AppError> {
                     row.get::<_, i64>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
                 ))
             },
         )
@@ -270,6 +306,7 @@ fn read_settings(conn: &Connection) -> Result<AppSettings, AppError> {
         .map_err(|_| AppError::storage("Local settings are corrupt."))?;
 
     Ok(AppSettings {
+        locale: AppLocale::from_db(&raw.5)?,
         network_enabled: i64_to_bool(raw.0)?,
         manual_sync_only: i64_to_bool(raw.1)?,
         ai_explain_enabled: i64_to_bool(raw.2)?,
@@ -280,7 +317,7 @@ fn read_settings(conn: &Connection) -> Result<AppSettings, AppError> {
             github_token_configured: false,
             mcp_auth_token_configured: false,
         },
-        updated_at: raw.5,
+        updated_at: raw.6,
     })
 }
 
@@ -311,11 +348,11 @@ fn i64_to_bool(value: i64) -> Result<bool, AppError> {
 }
 
 fn requirement_ids() -> Vec<String> {
-    vec!["REQ-002".to_string()]
+    vec!["REQ-002".to_string(), "REQ-007".to_string()]
 }
 
 fn workstream_ids() -> Vec<String> {
-    vec!["WS-02".to_string()]
+    vec!["WS-02".to_string(), "WS-07".to_string()]
 }
 
 #[cfg(test)]
@@ -329,13 +366,27 @@ mod tests {
         let conn = storage::open_database(&path).expect("test database should open");
         let state = load_state(&conn).expect("settings should load");
 
-        assert_eq!(state.requirement_ids, vec!["REQ-002"]);
-        assert_eq!(state.workstream_ids, vec!["WS-02"]);
-        assert_eq!(state.storage.schema_version, 1);
+        assert_eq!(state.requirement_ids, vec!["REQ-002", "REQ-007"]);
+        assert_eq!(state.workstream_ids, vec!["WS-02", "WS-07"]);
+        assert_eq!(state.storage.schema_version, 2);
+        assert_eq!(state.settings.locale, AppLocale::ZhCn);
         assert!(!state.settings.network_enabled);
         assert!(state.settings.manual_sync_only);
         assert!(!state.settings.ai_explain_enabled);
         assert_eq!(state.settings.cache_ttl_minutes, 1440);
+    }
+
+    #[test]
+    fn app_locale_uses_bcp47_wire_values() {
+        assert_eq!(
+            serde_json::to_string(&AppLocale::ZhCn).expect("locale should serialize"),
+            "\"zh-CN\""
+        );
+        assert_eq!(
+            serde_json::from_str::<AppLocale>("\"en-US\"").expect("locale should deserialize"),
+            AppLocale::EnUs
+        );
+        assert!(serde_json::from_str::<AppLocale>("\"zhCn\"").is_err());
     }
 
     #[test]
@@ -346,6 +397,7 @@ mod tests {
             update_settings(
                 &conn,
                 SettingsUpdateRequest {
+                    locale: Some(AppLocale::EnUs),
                     network_enabled: Some(true),
                     manual_sync_only: Some(false),
                     ai_explain_enabled: Some(true),
@@ -360,6 +412,7 @@ mod tests {
         let state = load_state(&conn).expect("settings should reload");
 
         assert!(state.settings.network_enabled);
+        assert_eq!(state.settings.locale, AppLocale::EnUs);
         assert!(!state.settings.manual_sync_only);
         assert!(state.settings.ai_explain_enabled);
         assert_eq!(state.settings.cache_ttl_minutes, 60);
@@ -378,6 +431,7 @@ mod tests {
         assert!(!state.settings.network_enabled);
         assert!(!state.settings.ai_explain_enabled);
         assert!(state.settings.manual_sync_only);
+        assert_eq!(state.settings.locale, AppLocale::ZhCn);
     }
 
     #[test]
@@ -392,7 +446,8 @@ mod tests {
               network_enabled = 1,
               ai_explain_enabled = 1,
               cache_ttl_minutes = 1,
-              safe_output_policy = 'unsafe'
+              safe_output_policy = 'unsafe',
+              locale = 'pirate'
             WHERE id = 1
             "#,
             [],
@@ -408,6 +463,7 @@ mod tests {
         assert!(!state.settings.ai_explain_enabled);
         assert!(state.settings.manual_sync_only);
         assert_eq!(state.settings.cache_ttl_minutes, 1440);
+        assert_eq!(state.settings.locale, AppLocale::ZhCn);
     }
 
     #[test]
@@ -417,6 +473,7 @@ mod tests {
         let err = update_settings(
             &conn,
             SettingsUpdateRequest {
+                locale: None,
                 network_enabled: None,
                 manual_sync_only: None,
                 ai_explain_enabled: None,
@@ -427,5 +484,32 @@ mod tests {
         .expect_err("invalid cache ttl should fail");
 
         assert_eq!(err.code, "VALIDATION_ERROR");
+    }
+
+    #[test]
+    fn settings_reset_restores_chinese_locale() {
+        let path = storage::test_database_path("settings-reset-locale");
+        let conn = storage::open_database(&path).expect("test database should open");
+
+        update_settings(
+            &conn,
+            SettingsUpdateRequest {
+                locale: Some(AppLocale::EnUs),
+                network_enabled: Some(true),
+                manual_sync_only: Some(false),
+                ai_explain_enabled: Some(true),
+                cache_ttl_minutes: Some(60),
+                safe_output_policy: Some(SafeOutputPolicy::RedactedOnly),
+            },
+        )
+        .expect("settings should update");
+
+        let state = reset_settings(&conn).expect("settings should reset");
+
+        assert_eq!(state.settings.locale, AppLocale::ZhCn);
+        assert!(!state.settings.network_enabled);
+        assert!(state.settings.manual_sync_only);
+        assert!(!state.settings.ai_explain_enabled);
+        assert_eq!(state.settings.safe_output_policy, SafeOutputPolicy::Bounded);
     }
 }

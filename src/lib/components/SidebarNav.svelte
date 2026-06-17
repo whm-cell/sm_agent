@@ -8,26 +8,28 @@
     Settings,
     Star
   } from '@lucide/svelte';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import type { MessageKey } from '$lib/i18n/messages';
 
   type NavItem = {
     id: string;
-    label: string;
+    labelKey: MessageKey;
     icon: typeof LayoutDashboard;
   };
 
   const navItems: NavItem[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'discover', label: 'Discover', icon: Search },
-    { id: 'favorites', label: 'Favorites', icon: Star },
-    { id: 'health', label: 'Health & Versions', icon: HeartPulse },
-    { id: 'activity', label: 'Activity', icon: Activity },
-    { id: 'settings', label: 'Settings', icon: Settings }
+    { id: 'dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+    { id: 'discover', labelKey: 'nav.discover', icon: Search },
+    { id: 'favorites', labelKey: 'nav.favorites', icon: Star },
+    { id: 'health', labelKey: 'nav.health', icon: HeartPulse },
+    { id: 'activity', labelKey: 'nav.activity', icon: Activity },
+    { id: 'settings', labelKey: 'nav.settings', icon: Settings }
   ];
 
   let { activeId, onSelect }: { activeId: string; onSelect: (id: string) => void } = $props();
 </script>
 
-<aside class="sidebar" aria-label="Primary">
+<aside class="sidebar" aria-label={t('nav.aria')}>
   <div class="brand">
     <Gauge size={18} aria-hidden="true" />
     <div>
@@ -41,7 +43,7 @@
       {@const Icon = item.icon}
       <button class:active={activeId === item.id} type="button" onclick={() => onSelect(item.id)}>
         <Icon size={16} aria-hidden="true" />
-        <span>{item.label}</span>
+        <span>{t(item.labelKey)}</span>
       </button>
     {/each}
   </nav>

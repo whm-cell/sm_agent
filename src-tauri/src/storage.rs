@@ -45,19 +45,10 @@ pub fn migrate(conn: &Connection) -> Result<(), AppError> {
           ai_explain_enabled INTEGER NOT NULL DEFAULT 0,
           cache_ttl_minutes INTEGER NOT NULL DEFAULT 1440,
           safe_output_policy TEXT NOT NULL DEFAULT 'bounded',
+          locale TEXT NOT NULL DEFAULT 'zh-CN',
           created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
           updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
         );
-
-        INSERT OR IGNORE INTO app_settings (
-          id,
-          network_enabled,
-          manual_sync_only,
-          ai_explain_enabled,
-          cache_ttl_minutes,
-          safe_output_policy
-        )
-        VALUES (1, 0, 1, 0, 1440, 'bounded');
 
         CREATE TABLE IF NOT EXISTS sources (
           id TEXT PRIMARY KEY,
@@ -172,12 +163,75 @@ pub fn migrate(conn: &Connection) -> Result<(), AppError> {
           created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
         );
 
-        PRAGMA user_version = 1;
         "#,
     )
     .map_err(|_| AppError::storage("The local database schema could not be initialized."))?;
 
+    ensure_app_settings_locale_column(conn)?;
+    insert_default_settings(conn)?;
+    conn.pragma_update(None, "user_version", 2)
+        .map_err(|_| AppError::storage("The local database schema version could not be saved."))?;
+
     Ok(())
+}
+
+fn insert_default_settings(conn: &Connection) -> Result<(), AppError> {
+    conn.execute(
+        r#"
+        INSERT OR IGNORE INTO app_settings (
+          id,
+          network_enabled,
+          manual_sync_only,
+          ai_explain_enabled,
+          cache_ttl_minutes,
+          safe_output_policy,
+          locale
+        )
+        VALUES (1, 0, 1, 0, 1440, 'bounded', 'zh-CN')
+        "#,
+        [],
+    )
+    .map_err(|_| AppError::storage("The local settings row could not be initialized."))?;
+
+    Ok(())
+}
+
+fn ensure_app_settings_locale_column(conn: &Connection) -> Result<(), AppError> {
+    if table_column_exists(conn, "app_settings", "locale")? {
+        return Ok(());
+    }
+
+    conn.execute(
+        "ALTER TABLE app_settings ADD COLUMN locale TEXT NOT NULL DEFAULT 'zh-CN'",
+        [],
+    )
+    .map_err(|_| AppError::storage("The local database schema could not be migrated."))?;
+
+    Ok(())
+}
+
+fn table_column_exists(
+    conn: &Connection,
+    table_name: &str,
+    column_name: &str,
+) -> Result<bool, AppError> {
+    let mut statement = conn
+        .prepare(&format!("PRAGMA table_info({table_name})"))
+        .map_err(|_| AppError::storage("The local database schema could not be inspected."))?;
+    let columns = statement
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|_| AppError::storage("The local database schema could not be inspected."))?;
+
+    for column in columns {
+        if column
+            .map_err(|_| AppError::storage("The local database schema could not be inspected."))?
+            == column_name
+        {
+            return Ok(true);
+        }
+    }
+
+    Ok(false)
 }
 
 pub fn schema_version(conn: &Connection) -> Result<i64, AppError> {
@@ -230,6 +284,54 @@ mod tests {
         ] {
             assert!(table_exists(&conn, table_name), "{table_name} should exist");
         }
+    }
+
+    #[test]
+    fn migration_adds_locale_to_existing_settings_table() {
+        let path = test_database_path("storage-locale-migration");
+        let conn = Connection::open(&path).expect("fixture database should open");
+        conn.execute_batch(
+            r#"
+            CREATE TABLE app_settings (
+              id INTEGER PRIMARY KEY CHECK (id = 1),
+              network_enabled INTEGER NOT NULL DEFAULT 0,
+              manual_sync_only INTEGER NOT NULL DEFAULT 1,
+              ai_explain_enabled INTEGER NOT NULL DEFAULT 0,
+              cache_ttl_minutes INTEGER NOT NULL DEFAULT 1440,
+              safe_output_policy TEXT NOT NULL DEFAULT 'bounded',
+              created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+              updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+            );
+            INSERT INTO app_settings (
+              id,
+              network_enabled,
+              manual_sync_only,
+              ai_explain_enabled,
+              cache_ttl_minutes,
+              safe_output_policy
+            )
+            VALUES (1, 1, 0, 1, 60, 'redactedOnly');
+            PRAGMA user_version = 1;
+            "#,
+        )
+        .expect("old fixture schema should initialize");
+        drop(conn);
+
+        let conn = open_database(&path).expect("migration should open old database");
+        assert!(
+            table_column_exists(&conn, "app_settings", "locale").expect("schema should inspect")
+        );
+        assert_eq!(
+            schema_version(&conn).expect("schema version should read"),
+            2
+        );
+        let locale: String = conn
+            .query_row("SELECT locale FROM app_settings WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .expect("locale should default onto existing row");
+
+        assert_eq!(locale, "zh-CN");
     }
 
     #[test]

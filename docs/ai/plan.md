@@ -39,6 +39,8 @@
 
 - Packaging and beta distribution：先建立本地 unsigned beta artifact、manifest、checksum、release notes 和 install notes。
 - Signing and notarization readiness：先检查本机 Developer ID certificate、notarytool profile 和 manifest signing metadata。
+- Skill-aware search and ranking：提升核心搜索质量，让 Skill 聚合搜索更贴近用户任务意图；Open Skills ecosystem 只作为显式启用的 metadata/source adapter 候选。
+- Chinese-first i18n：默认中文 `zh-CN`，通过 backend-owned settings 持久化 locale，并建立前端 message catalog；本阶段核心 scope 已完成，后续更多 locale / backend message-key contract 另行评估。
 - 仍不包含默认 notarization upload、auto-update、external release upload、自动客户端配置写入或默认 MCP/provider execution。
 
 ## 业务线索与模块划分
@@ -100,6 +102,16 @@
 - 目标：建立本地 signing/notarization readiness 检查，并让 beta manifest 区分 ad-hoc、Developer ID signed 和 notarized 状态。
 - 验收：`pnpm beta:signing:doctor` 输出本机 readiness；manifest 包含结构化 `signature` / `notarization` metadata；真实签名/公证等待本机凭据就绪。
 
+### STAGE-08：Skill-aware Search and Ranking（post-MVP）
+
+- 目标：将 `catalog_search` 从基础过滤升级为 Skill-aware search/ranking，优先服务“聚合搜索 Skill -> 收藏 -> AI 解释”核心链路。
+- 验收：backend ranking contract、固定 search quality fixtures、search material enrichment、Open Skills metadata source fake fixtures 和 Discover rank reason smoke 通过；默认不执行外部 skill CLI、安装命令、MCP tools 或 AI provider 搜索排序。
+
+### STAGE-09：Chinese-first i18n（post-MVP）
+
+- 目标：建立 i18n foundation，默认支持中文 `zh-CN`，并将 locale 纳入 Rust-owned settings 和 typed IPC。
+- 验收：首次启动、browser preview 和 settings reset 默认 `zh-CN`；Settings 可保存 locale；核心 UI 文案使用 message catalog；中文 UI responsive smoke、Settings `en-US` fallback smoke、Rust settings tests、frontend check/build 和 governance checks 通过。
+
 ## 技术与架构决策
 
 - Runtime / Governance / Verification 三层 harness 已采纳。
@@ -113,7 +125,7 @@
 - PRD 引用了外部产品和标准；这些内容只作为 requirement evidence，不自动变成已验证架构事实。
 - `REQDOC-002` 中的 `brew-browser` 参考同样只作为 evidence/data，不自动变成 accepted implementation fact。
 - AI explain、health check、source adapter 和安全扫描都可能处理不可信外部内容，必须先建立脱敏与不执行边界。
-- MVP 主线 `REQ-001..006 / WS-01..06 / STAGE-00..05` 已收口；用户已选择进入 post-MVP packaging/beta distribution。安装/配置自动化仍不纳入当前阶段。
+- MVP 主线 `REQ-001..006 / WS-01..06 / STAGE-00..05` 已收口；当前 post-MVP 已完成 Skill-aware Search and Ranking 与 Chinese-first i18n 核心 scope。安装/配置自动化仍不纳入当前阶段，Open Skills 生态只以 metadata source / import snapshot 方式进入搜索。
 
 ## 文档治理约定
 

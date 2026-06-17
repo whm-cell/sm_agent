@@ -1,18 +1,12 @@
 <script lang="ts">
+  import { stageStatusLabel } from '$lib/i18n/labels';
   import type { StageStatus } from '$lib/types/ipc';
-
-  const statusLabel: Record<StageStatus, string> = {
-    ok: 'OK',
-    unknown: 'Unknown',
-    manualOnly: 'Manual only',
-    unsupported: 'Unsupported'
-  };
 
   let { status }: { status: StageStatus } = $props();
 </script>
 
 <span class:ok={status === 'ok'} class:unknown={status === 'unknown'} class:manual={status === 'manualOnly'} class:unsupported={status === 'unsupported'}>
-  {statusLabel[status]}
+  {stageStatusLabel(status)}
 </span>
 
 <style>

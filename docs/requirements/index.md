@@ -1,7 +1,7 @@
 # 需求文档入口索引
 
-更新时间：2026-06-16
-当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001..006 / WS-01..06 / STAGE-00..05` 已完成。
+更新时间：2026-06-17
+当前状态：已导入 MCP Skills Browser PRD、brew-browser 参考证据与 Chinese-first i18n 用户需求；`REQ-001..007 / WS-01..07 / STAGE-00..05,09` 已完成。
 
 ## 目的
 
@@ -42,16 +42,19 @@
 
 - [REQDOC-001 MCP Skills Browser PRD](./source/REQDOC-001-mcp-skills-browser-prd.md)
 - [REQDOC-002 brew-browser Reference Evidence](./source/REQDOC-002-brew-browser-reference.md)
+- [REQDOC-003 Chinese-first i18n Request](./source/REQDOC-003-i18n-chinese-first.md)
 - [REQ-001 Product Scope and Architecture](./normalized/REQ-001-product-scope-and-architecture.md)
 - [REQ-002 Data Model, Storage, and Settings](./normalized/REQ-002-data-model-storage-and-settings.md)
 - [REQ-003 Source Adapters and Indexing](./normalized/REQ-003-source-adapters-and-indexing.md)
 - [REQ-004 Discover, Favorites, and Dashboard UI](./normalized/REQ-004-discover-favorites-dashboard-ui.md)
 - [REQ-005 Health, Version, and Activity Jobs](./normalized/REQ-005-health-version-activity-jobs.md)
 - [REQ-006 AI Explain, Security, and Roadmap Closure](./normalized/REQ-006-ai-explain-security-roadmap.md)
+- [REQ-007 i18n and Chinese-first Localization](./normalized/REQ-007-i18n-chinese-first-localization.md)
 - [WS-01 Product Scope and Architecture](./workstreams/WS-01-product-scope-and-architecture.md)
 - [WS-02 Data Model, Storage, and Settings](./workstreams/WS-02-data-model-storage-and-settings.md)
 - [WS-03 Source Adapters and Indexing](./workstreams/WS-03-source-adapters-and-indexing.md)
 - [WS-04 Discover, Favorites, and Dashboard UI](./workstreams/WS-04-discover-favorites-dashboard-ui.md)
 - [WS-05 Health, Version, and Activity Jobs](./workstreams/WS-05-health-version-activity-jobs.md)
 - [WS-06 AI Explain, Security, and Roadmap Closure](./workstreams/WS-06-ai-explain-security-roadmap.md)
+- [WS-07 i18n and Chinese-first Localization](./workstreams/WS-07-i18n-chinese-first-localization.md)
 - 追踪关系已建立于 [traceability-matrix.md](./traceability-matrix.md)

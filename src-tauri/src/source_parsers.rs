@@ -6,10 +6,12 @@ use crate::redaction;
 
 const MAX_REGISTRY_ITEMS: usize = 500;
 const MAX_GITHUB_REPOSITORIES: usize = 100;
+const MAX_OPEN_SKILLS_ITEMS: usize = 500;
 const MAX_CATALOG_ID_LENGTH: usize = 120;
 const MAX_CATALOG_NAME_LENGTH: usize = 120;
 const MAX_CATALOG_SUMMARY_LENGTH: usize = 500;
 const MAX_METADATA_TEXT_LENGTH: usize = 240;
+const MAX_METADATA_LIST_ITEMS: usize = 8;
 
 pub(crate) fn parse_official_registry_catalog(
     source_id: &str,
@@ -51,6 +53,35 @@ pub(crate) fn parse_github_repository_catalog(
         .collect()
 }
 
+pub(crate) fn parse_open_skills_catalog(
+    source_id: &str,
+    json_text: &str,
+) -> Result<Vec<CatalogItemDraft>, AppError> {
+    let value = serde_json::from_str::<Value>(json_text)
+        .map_err(|_| AppError::validation("Open Skills catalog fixture is not valid JSON."))?;
+
+    if requires_authentication(&value) {
+        return Err(open_skills_auth_error());
+    }
+
+    let skills = open_skills_items(&value)?;
+    if skills.len() > MAX_OPEN_SKILLS_ITEMS {
+        return Err(AppError::validation(
+            "Open Skills catalog fixture contains too many skills.",
+        ));
+    }
+
+    skills
+        .iter()
+        .map(|skill| {
+            if requires_authentication(skill) {
+                return Err(open_skills_auth_error());
+            }
+            open_skills_skill_to_catalog_item(source_id, skill)
+        })
+        .collect()
+}
+
 fn registry_servers(value: &Value) -> Result<Vec<&Value>, AppError> {
     if let Some(servers) = value.get("servers").and_then(Value::as_array) {
         return Ok(servers.iter().collect());
@@ -89,6 +120,27 @@ fn github_repositories(value: &Value) -> Result<Vec<GitHubRepositoryFixture<'_>>
             .get("latestRelease")
             .or_else(|| value.get("latest_release")),
     }])
+}
+
+fn open_skills_items(value: &Value) -> Result<Vec<&Value>, AppError> {
+    for key in ["skills", "items", "data"] {
+        if let Some(skills) = value.get(key).and_then(Value::as_array) {
+            return Ok(skills.iter().collect());
+        }
+    }
+
+    if value.as_object().is_some()
+        && (value.get("name").is_some()
+            || value.get("id").is_some()
+            || value.get("slug").is_some()
+            || value.get("packageName").is_some())
+    {
+        return Ok(vec![value]);
+    }
+
+    Err(AppError::validation(
+        "Open Skills catalog fixture must include a skills array.",
+    ))
 }
 
 fn official_registry_server_to_catalog_item(
@@ -182,6 +234,56 @@ fn github_repository_to_catalog_item(
     })
 }
 
+fn open_skills_skill_to_catalog_item(
+    source_id: &str,
+    skill: &Value,
+) -> Result<CatalogItemDraft, AppError> {
+    let object = skill.as_object().ok_or_else(|| {
+        AppError::validation("Open Skills catalog skill entry must be an object.")
+    })?;
+    let name = required_string(
+        object,
+        &["name", "id", "slug", "packageName", "package"],
+        "Open Skills catalog skill name is missing.",
+    )?;
+    let summary = optional_string(object, &["description", "summary"]).unwrap_or_default();
+    let safe_name = bounded_display(&name, MAX_CATALOG_NAME_LENGTH);
+    let source_url = bounded_optional_metadata_string(
+        object,
+        &[
+            "sourceUrl",
+            "source_url",
+            "repositoryUrl",
+            "repository_url",
+            "homepage",
+            "url",
+        ],
+    );
+    let package_name =
+        bounded_optional_metadata_string(object, &["packageName", "package_name", "package"]);
+
+    Ok(CatalogItemDraft {
+        id: catalog_id(source_id, &safe_name),
+        source_id: source_id.to_string(),
+        name: safe_name.clone(),
+        item_type: CatalogItemType::AgentSkill,
+        summary: bounded_display(&summary, MAX_CATALOG_SUMMARY_LENGTH),
+        metadata: json!({
+            "adapter": "openSkillsCatalog",
+            "skillName": safe_name,
+            "packageName": package_name,
+            "sourceUrl": source_url,
+            "keywords": metadata_values(object, &["keywords", "tags"]),
+            "capabilities": metadata_values(object, &["capabilities"]),
+            "domains": metadata_values(object, &["domains", "categories"]),
+            "tools": metadata_values(object, &["tools", "tooling"]),
+            "installCount": object.get("installCount").or_else(|| object.get("installs")).and_then(Value::as_u64),
+            "sourceReputation": bounded_optional_metadata_string(object, &["sourceReputation", "reputation"]),
+            "auditStatus": bounded_optional_metadata_string(object, &["auditStatus", "audit_status"])
+        }),
+    })
+}
+
 struct GitHubRepositoryFixture<'a> {
     repository: &'a Value,
     readme: Option<&'a Value>,
@@ -235,6 +337,94 @@ fn latest_release_tag(release: Option<&Value>) -> Option<String> {
         .and_then(|release| release.get("tag_name").or_else(|| release.get("tagName")))
         .and_then(Value::as_str)
         .map(bounded_metadata_text)
+}
+
+fn metadata_values(object: &Map<String, Value>, keys: &[&str]) -> Vec<String> {
+    let mut items = Vec::new();
+    for key in keys {
+        push_metadata_values(&mut items, object.get(*key));
+        if items.len() >= MAX_METADATA_LIST_ITEMS {
+            break;
+        }
+    }
+    items
+}
+
+fn push_metadata_values(items: &mut Vec<String>, value: Option<&Value>) {
+    if items.len() >= MAX_METADATA_LIST_ITEMS {
+        return;
+    }
+
+    match value {
+        Some(Value::Array(values)) => {
+            for value in values {
+                if let Some(text) = value.as_str() {
+                    push_metadata_value(items, text);
+                }
+            }
+        }
+        Some(Value::String(text)) => {
+            let trimmed = text.trim().trim_start_matches('[').trim_end_matches(']');
+            let separator = if trimmed.contains(',') { ',' } else { '\n' };
+            for value in trimmed.split(separator) {
+                push_metadata_value(items, value);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn push_metadata_value(items: &mut Vec<String>, value: &str) {
+    if items.len() >= MAX_METADATA_LIST_ITEMS {
+        return;
+    }
+    let value = value
+        .trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim()
+        .to_string();
+    if value.is_empty()
+        || redaction::contains_sensitive_marker(&value)
+        || contains_private_path_marker(&value)
+    {
+        return;
+    }
+
+    let safe = bounded_metadata_text(&value);
+    if !safe.is_empty() && !items.contains(&safe) {
+        items.push(safe);
+    }
+}
+
+fn bounded_optional_metadata_string(object: &Map<String, Value>, keys: &[&str]) -> Option<String> {
+    let value = optional_string(object, keys)?;
+    if redaction::contains_sensitive_marker(&value) || contains_private_path_marker(&value) {
+        return None;
+    }
+    Some(bounded_metadata_text(&value))
+}
+
+fn requires_authentication(value: &Value) -> bool {
+    value
+        .get("requiresAuth")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        || value
+            .get("authentication")
+            .and_then(|authentication| authentication.get("required"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+}
+
+fn open_skills_auth_error() -> AppError {
+    AppError::validation(
+        "Open Skills catalog requires authentication, but no credential boundary is configured.",
+    )
+}
+
+fn contains_private_path_marker(value: &str) -> bool {
+    value.contains("/Users/") || value.contains("/Volumes/") || value.contains("\\Users\\")
 }
 
 fn required_string(
@@ -414,5 +604,77 @@ mod tests {
         .expect("github repository fixture should parse");
 
         assert_eq!(drafts[0].metadata["readmeExcerpt"], "First line");
+    }
+
+    #[test]
+    fn open_skills_parser_converts_bounded_skill_metadata() {
+        let drafts = parse_open_skills_catalog(
+            "open-skills",
+            r#"{
+              "skills": [
+                {
+                  "name": "browser-automation",
+                  "description": "Automates browser research workflows.",
+                  "keywords": ["browser automation", "token=abc123"],
+                  "capabilities": "playwright, page inspection",
+                  "domains": ["web research", "/Users/alice/private"],
+                  "tools": ["browser"],
+                  "installCount": 120,
+                  "sourceReputation": "curated",
+                  "auditStatus": "passed",
+                  "sourceUrl": "https://github.com/example/browser-automation",
+                  "packageName": "@skills/browser-automation"
+                }
+              ]
+            }"#,
+        )
+        .expect("open skills fixture should parse");
+
+        assert_eq!(drafts.len(), 1);
+        assert_eq!(drafts[0].id, "open-skills-browser-automation");
+        assert_eq!(drafts[0].item_type, CatalogItemType::AgentSkill);
+        assert_eq!(drafts[0].metadata["adapter"], "openSkillsCatalog");
+        assert_eq!(drafts[0].metadata["keywords"][0], "browser automation");
+        assert_eq!(drafts[0].metadata["keywords"].as_array().unwrap().len(), 1);
+        assert_eq!(drafts[0].metadata["capabilities"][0], "playwright");
+        assert_eq!(drafts[0].metadata["capabilities"][1], "page inspection");
+        assert_eq!(drafts[0].metadata["domains"][0], "web research");
+        assert_eq!(drafts[0].metadata["domains"].as_array().unwrap().len(), 1);
+        assert_eq!(drafts[0].metadata["installCount"], 120);
+        assert_eq!(drafts[0].metadata["sourceReputation"], "curated");
+        assert_eq!(drafts[0].metadata["auditStatus"], "passed");
+    }
+
+    #[test]
+    fn open_skills_parser_reports_missing_skill_name() {
+        let err = parse_open_skills_catalog(
+            "open-skills",
+            r#"{"skills":[{"description":"missing name"}]}"#,
+        )
+        .expect_err("missing skill name should fail");
+
+        assert_eq!(err.code, "VALIDATION_ERROR");
+        assert!(err.message.contains("name"));
+    }
+
+    #[test]
+    fn open_skills_parser_fails_closed_when_authentication_required() {
+        let err = parse_open_skills_catalog(
+            "open-skills",
+            r#"{
+              "skills": [
+                {
+                  "name": "private-skill",
+                  "authentication": {
+                    "required": true
+                  }
+                }
+              ]
+            }"#,
+        )
+        .expect_err("authenticated catalog should fail closed");
+
+        assert_eq!(err.code, "VALIDATION_ERROR");
+        assert!(err.message.contains("authentication"));
     }
 }

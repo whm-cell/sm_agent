@@ -120,6 +120,8 @@ export type DashboardSummary = {
 
 export type SafeOutputPolicy = 'bounded' | 'redactedOnly';
 
+export type AppLocale = 'zh-CN' | 'en-US';
+
 export type StorageHealth = 'ok' | 'failClosed';
 
 export type SecretStatus = {
@@ -129,6 +131,7 @@ export type SecretStatus = {
 };
 
 export type AppSettings = {
+  locale: AppLocale;
   networkEnabled: boolean;
   manualSyncOnly: boolean;
   aiExplainEnabled: boolean;
@@ -154,6 +157,7 @@ export type SettingsState = {
 };
 
 export type SettingsUpdateRequest = {
+  locale?: AppLocale;
   networkEnabled?: boolean;
   manualSyncOnly?: boolean;
   aiExplainEnabled?: boolean;
@@ -208,7 +212,8 @@ export type SourceKind =
   | 'officialRegistry'
   | 'gitHubRepository'
   | 'localSkillDirectory'
-  | 'customJsonCatalog';
+  | 'customJsonCatalog'
+  | 'openSkillsCatalog';
 
 export type SourceConfigStatus = 'configured' | 'missing' | 'corrupt';
 
@@ -275,6 +280,12 @@ export type CatalogMetadataSummary = {
   safety: string[];
 };
 
+export type CatalogSearchRank = {
+  score: number;
+  matchedFields: string[];
+  rankReason: string;
+};
+
 export type CatalogItemRecord = {
   id: string;
   sourceId: string;
@@ -283,6 +294,7 @@ export type CatalogItemRecord = {
   itemType: CatalogItemType;
   summary: string;
   metadata: CatalogMetadataSummary;
+  searchRank?: CatalogSearchRank;
   createdAt: string;
   updatedAt: string;
 };

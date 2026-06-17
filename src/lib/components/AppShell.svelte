@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Command, RefreshCw, ShieldCheck } from '@lucide/svelte';
+  import { Command, RefreshCw } from '@lucide/svelte';
+  import { onMount } from 'svelte';
   import ActivityDrawer from '$lib/components/ActivityDrawer.svelte';
   import DashboardPanel from '$lib/components/DashboardPanel.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
@@ -8,13 +9,17 @@
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import SidebarNav from '$lib/components/SidebarNav.svelte';
   import SourcesPanel from '$lib/components/SourcesPanel.svelte';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import { appErrorMessage } from '$lib/i18n/labels';
   import { activityStore, loadActivity } from '$lib/stores/activity.svelte';
   import { dashboardState, loadDashboardSummary } from '$lib/stores/dashboard.svelte';
+  import { loadSettings } from '$lib/stores/settings.svelte';
 
   let activeId = $state('dashboard');
   let activityExpanded = $state(true);
 
-  $effect(() => {
+  onMount(() => {
+    void loadSettings();
     void loadDashboardSummary();
     void loadActivity();
   });
@@ -37,16 +42,16 @@
       <div>
         <h1>{dashboardState.summary?.productName ?? 'MCP Skills Browser'}</h1>
         <p>
-          {dashboardState.summary?.stage ?? 'STAGE-00'} · {dashboardState.source === 'tauri' ? 'Tauri command boundary' : 'Browser preview fallback'}
+          {dashboardState.summary?.stage ?? 'STAGE-00'} · {dashboardState.source === 'tauri' ? t('app.tauriBoundary') : t('app.browserPreviewFallback')}
         </p>
       </div>
 
-      <div class="toolbar" aria-label="Dashboard toolbar">
-        <button type="button" aria-label="Open command palette placeholder" title="Command palette placeholder">
+      <div class="toolbar" aria-label={t('app.toolbar')}>
+        <button type="button" aria-label={t('app.commandPalette')} title={t('app.commandPalette')}>
           <Command size={16} aria-hidden="true" />
           <kbd>Cmd K</kbd>
         </button>
-        <button type="button" aria-label="Reload dashboard summary" title="Reload dashboard summary" onclick={() => loadDashboardSummary()}>
+        <button type="button" aria-label={t('app.reloadDashboard')} title={t('app.reloadDashboard')} onclick={() => loadDashboardSummary()}>
           <RefreshCw size={16} aria-hidden="true" />
         </button>
       </div>
@@ -54,44 +59,13 @@
 
     <section class="content">
       {#if dashboardState.loading && !dashboardState.summary}
-        <div class="panel">Loading dashboard boundary...</div>
+        <div class="panel">{t('app.loadingDashboard')}</div>
       {:else if dashboardState.error}
         <div class="error-panel" role="alert">
           <strong>{dashboardState.error.code}</strong>
-          <p>{dashboardState.error.message}</p>
+          <p>{appErrorMessage(dashboardState.error)}</p>
         </div>
       {:else if dashboardState.summary}
-        <section class="summary-grid" aria-label="Stage summary">
-          <article>
-            <span>Requirement</span>
-            <strong>{dashboardState.summary.requirementIds.join(', ')}</strong>
-          </article>
-          <article>
-            <span>Workstream</span>
-            <strong>{dashboardState.summary.workstreamIds.join(', ')}</strong>
-          </article>
-          <article>
-            <span>Command groups</span>
-            <strong>{dashboardState.summary.commandGroups.length}</strong>
-          </article>
-          <article>
-            <span>Generated</span>
-            <strong>{new Date(dashboardState.summary.generatedAt).toLocaleTimeString()}</strong>
-          </article>
-        </section>
-
-        <section class="boundary-panel" aria-label="Security boundaries">
-          <div class="panel-title">
-            <ShieldCheck size={16} aria-hidden="true" />
-            <h2>Security Boundary</h2>
-          </div>
-          <ul>
-            {#each dashboardState.summary.securityBoundaries as boundary}
-              <li>{boundary}</li>
-            {/each}
-          </ul>
-        </section>
-
         <section
           class="workspace-grid"
           class:single-pane={activeId === 'dashboard' ||
@@ -99,7 +73,7 @@
             activeId === 'discover' ||
             activeId === 'favorites' ||
             activeId === 'health'}
-          aria-label="Navigation workspace"
+          aria-label={t('app.workspace')}
         >
           {#if activeId === 'dashboard'}
             <DashboardPanel summary={dashboardState.summary} />
@@ -116,10 +90,10 @@
           {/if}
 
           {#if activeId !== 'dashboard' && activeId !== 'settings' && activeId !== 'discover' && activeId !== 'favorites' && activeId !== 'health'}
-            <section class="command-groups" aria-label="Typed command groups">
+            <section class="command-groups" aria-label={t('app.commandGroups')}>
               <div class="panel-title">
                 <Command size={16} aria-hidden="true" />
-                <h2>Typed Command Groups</h2>
+                <h2>{t('app.commandGroups')}</h2>
               </div>
               <div class="chips">
                 {#each dashboardState.summary.commandGroups as group}
@@ -258,14 +232,6 @@
     padding: 20px;
   }
 
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(140px, 1fr));
-    gap: 12px;
-  }
-
-  .summary-grid article,
-  .boundary-panel,
   .command-groups,
   .panel,
   .error-panel {
@@ -275,34 +241,9 @@
     background: var(--color-surface);
   }
 
-  .summary-grid article {
-    display: grid;
-    gap: 6px;
-    min-height: 76px;
-    padding: 14px;
-  }
-
-  .summary-grid span {
-    color: var(--color-muted);
-    font-size: 12px;
-  }
-
-  .summary-grid strong {
-    display: block;
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    white-space: normal;
-    color: var(--color-text);
-    font-size: 15px;
-  }
-
-  .boundary-panel,
   .command-groups {
     display: grid;
     gap: 12px;
-    margin-top: 12px;
     padding: 16px;
   }
 
@@ -318,26 +259,10 @@
     font-weight: 700;
   }
 
-  ul {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 16px;
-    margin: 0;
-    padding-left: 18px;
-    color: var(--color-muted);
-    font-size: 13px;
-  }
-
-  li {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
   .workspace-grid {
     display: grid;
     grid-template-columns: minmax(280px, 0.9fr) minmax(340px, 1.1fr);
     gap: 12px;
-    margin-top: 12px;
   }
 
   .single-pane {
@@ -377,12 +302,7 @@
   }
 
   @media (max-width: 1100px) {
-    .summary-grid {
-      grid-template-columns: repeat(2, minmax(140px, 1fr));
-    }
-
-    .workspace-grid,
-    ul {
+    .workspace-grid {
       grid-template-columns: 1fr;
     }
   }
@@ -413,10 +333,6 @@
 
     .content {
       padding: 12px;
-    }
-
-    .summary-grid {
-      grid-template-columns: 1fr;
     }
   }
 </style>

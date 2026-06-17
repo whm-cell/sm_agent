@@ -17,6 +17,25 @@
   } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import StatusBadge from '$lib/components/StatusBadge.svelte';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import {
+    activityMessageLabel,
+    appErrorMessage,
+    catalogItemTypeLabel,
+    catalogSortLabel,
+    favoriteFilterLabel,
+    materialFactLabel,
+    materialRoleLabel,
+    materialSectionTitleLabel,
+    materialTrustLabel,
+    providerBoundaryStateLabel,
+    redactionPolicyLabel,
+    riskLevelLabel,
+    riskCategoryLabel,
+    sideEffectLabel,
+    sourceConfigStatusLabel,
+    sourceKindLabel
+  } from '$lib/i18n/labels';
   import {
     favoriteDraftForItem,
     favoriteForItem,
@@ -28,7 +47,6 @@
   } from '$lib/stores/favorites.svelte';
   import { loadSettings, settingsStore } from '$lib/stores/settings.svelte';
   import {
-    catalogItemTypeLabel,
     catalogViewItems,
     closeCatalogDetail,
     createSource,
@@ -43,7 +61,6 @@
     setSearchDraft,
     setSourceDraft,
     sourceAllowsNetwork,
-    sourceKindLabel,
     sourcesStore,
     syncSource,
     updateCreateKind
@@ -53,13 +70,14 @@
 
   const sourceKinds: SourceKind[] = [
     'customJsonCatalog',
+    'openSkillsCatalog',
     'localSkillDirectory',
     'officialRegistry',
     'gitHubRepository'
   ];
   const catalogItemTypes: Array<'' | CatalogItemType> = ['', 'mcpServer', 'agentSkill'];
   const favoriteFilters: Array<'' | 'favorited' | 'notFavorited'> = ['', 'favorited', 'notFavorited'];
-  const sortKeys: CatalogSortKey[] = ['name', 'source', 'type', 'updatedAt'];
+  const sortKeys: CatalogSortKey[] = ['relevance', 'name', 'source', 'type', 'updatedAt'];
   const catalogItems = $derived(catalogViewItems());
 
   onMount(() => {
@@ -75,30 +93,6 @@
     }
   }
 
-  function favoriteFilterLabel(filter: '' | 'favorited' | 'notFavorited'): string {
-    switch (filter) {
-      case '':
-        return 'All favorites';
-      case 'favorited':
-        return 'Favorited';
-      case 'notFavorited':
-        return 'Not favorited';
-    }
-  }
-
-  function sortLabel(sortKey: CatalogSortKey): string {
-    switch (sortKey) {
-      case 'name':
-        return 'Name';
-      case 'source':
-        return 'Source';
-      case 'type':
-        return 'Type';
-      case 'updatedAt':
-        return 'Updated';
-    }
-  }
-
   function draftNote(itemId: string): string {
     return favoriteDraftForItem(itemId).note;
   }
@@ -108,41 +102,43 @@
   }
 
   function detailSummaryLabel(itemType: CatalogItemType): string {
-    return itemType === 'agentSkill' ? 'Skill Summary' : 'Capability Summary';
+    return itemType === 'agentSkill' ? t('catalog.skillSummary') : t('catalog.capabilitySummary');
   }
 
   function providerGateLabel(): string {
     if (!settingsStore.state || !settingsStore.providerStatus) {
-      return 'Loading provider gate';
+      return t('sources.providerLoading');
     }
     if (!settingsStore.state.settings.aiExplainEnabled) {
-      return 'AI explain disabled';
+      return t('sources.aiExplainDisabled');
     }
     if (!settingsStore.state.settings.networkEnabled) {
-      return 'Network disabled';
+      return t('sources.networkDisabled');
     }
     if (!settingsStore.providerStatus.key.configured) {
-      return 'Provider key missing';
+      return t('sources.providerKeyMissing');
     }
-    return sourcesStore.source === 'tauri' ? 'Real provider ready' : 'Fake provider preview ready';
+    return sourcesStore.source === 'tauri'
+      ? t('sources.providerRealReady')
+      : t('sources.providerPreviewReady');
   }
 
   function providerGateDetail(): string {
     if (!settingsStore.state || !settingsStore.providerStatus) {
-      return 'Settings and provider key status are still loading.';
+      return t('sources.providerLoadingDetail');
     }
     if (!settingsStore.state.settings.aiExplainEnabled) {
-      return 'Enable AI explain in Settings before saving explanations.';
+      return t('sources.aiExplainDisabledDetail');
     }
     if (!settingsStore.state.settings.networkEnabled) {
-      return 'Enable Network in Settings before provider calls are allowed.';
+      return t('sources.networkDisabledDetail');
     }
     if (!settingsStore.providerStatus.key.configured) {
-      return 'Save a provider key source in Settings before provider calls are allowed.';
+      return t('sources.providerKeyMissingDetail');
     }
     return sourcesStore.source === 'tauri'
-      ? `Calls ${settingsStore.providerStatus.activeProfile.vendor} through ${settingsStore.providerStatus.activeProfile.id}; raw provider payload is mapped before storage.`
-      : 'Browser preview uses a local fake provider adapter and never sends an external request.';
+      ? `${t('sources.providerRealReadyPrefix')} ${settingsStore.providerStatus.activeProfile.vendor} ${t('sources.providerRealReadyMiddle')} ${settingsStore.providerStatus.activeProfile.id}; ${t('sources.providerRealReadySuffix')}`
+      : t('sources.providerPreviewReadyDetail');
   }
 
   function providerGateReady(): boolean {
@@ -154,7 +150,9 @@
   }
 
   function providerModeLabel(): string {
-    return sourcesStore.source === 'tauri' ? 'Generate provider explanation' : 'Generate fake provider explanation';
+    return sourcesStore.source === 'tauri'
+      ? t('sources.generateProviderExplanation')
+      : t('sources.generateFakeProviderExplanation');
   }
 
   function materialProviderState(): AiProviderBoundaryState | 'unknown' {
@@ -164,74 +162,74 @@
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-<section class="sources-panel" aria-label="Sources">
+<section class="sources-panel" aria-label={t('sources.aria')}>
   <div class="panel-heading">
     <div>
-      <h2>Sources</h2>
-      <p>{sourcesStore.source === 'tauri' ? 'Tauri command boundary' : 'Browser preview fallback'}</p>
+      <h2>{t('sources.title')}</h2>
+      <p>{sourcesStore.source === 'tauri' ? t('app.tauriBoundary') : t('app.browserPreviewFallback')}</p>
     </div>
     <div class="heading-actions">
       <button type="button" onclick={() => loadSources()} disabled={sourcesStore.loading || sourcesStore.saving}>
         <RefreshCw size={16} aria-hidden="true" />
-        Reload
+        {t('sources.reload')}
       </button>
       <button type="button" onclick={() => seedDefaultSources()} disabled={sourcesStore.saving}>
         <Database size={16} aria-hidden="true" />
-        Seed defaults
+        {t('sources.seedDefaults')}
       </button>
     </div>
   </div>
 
   {#if sourcesStore.loading && !sourcesStore.state}
-    <div class="panel">Loading sources...</div>
+    <div class="panel">{t('sources.loading')}</div>
   {:else if sourcesStore.error}
     <div class="error-panel" role="alert">
       <strong>{sourcesStore.error.code}</strong>
-      <p>{sourcesStore.error.message}</p>
+      <p>{appErrorMessage(sourcesStore.error)}</p>
     </div>
   {/if}
 
   {#if favoritesStore.error}
     <div class="error-panel" role="alert">
       <strong>{favoritesStore.error.code}</strong>
-      <p>{favoritesStore.error.message}</p>
+      <p>{appErrorMessage(favoritesStore.error)}</p>
     </div>
   {/if}
 
   {#if sourcesStore.state}
-    <section class="summary-grid" aria-label="Source summary">
+    <section class="summary-grid" aria-label={t('sources.summary')}>
       <article>
-        <span>Total</span>
+        <span>{t('sources.total')}</span>
         <strong>{sourcesStore.state.summary.total}</strong>
       </article>
       <article>
-        <span>Enabled</span>
+        <span>{t('sources.enabled')}</span>
         <strong>{sourcesStore.state.summary.enabled}</strong>
       </article>
       <article>
-        <span>Network allowed</span>
+        <span>{t('sources.networkAllowed')}</span>
         <strong>{sourcesStore.state.summary.networkAllowed}</strong>
       </article>
       <article>
-        <span>Local only</span>
+        <span>{t('sources.localOnly')}</span>
         <strong>{sourcesStore.state.summary.localOnly}</strong>
       </article>
     </section>
 
-    <section class="create-panel" aria-label="Create source">
+    <section class="create-panel" aria-label={t('sources.createSource')}>
       <div class="panel-title">
         <Plus size={16} aria-hidden="true" />
-        <h3>Add Source</h3>
+        <h3>{t('sources.addSource')}</h3>
       </div>
 
       <div class="create-grid">
         <label>
-          <span>Label</span>
-          <input bind:value={sourcesStore.createDraft.label} placeholder="Team catalog" />
+          <span>{t('sources.label')}</span>
+          <input bind:value={sourcesStore.createDraft.label} placeholder={t('sources.teamCatalogPlaceholder')} />
         </label>
 
         <label>
-          <span>Kind</span>
+          <span>{t('sources.kind')}</span>
           <select
             value={sourcesStore.createDraft.kind}
             onchange={(event) => updateCreateKind(event.currentTarget.value as SourceKind)}
@@ -243,13 +241,13 @@
         </label>
 
         <label>
-          <span>Location</span>
-          <input bind:value={sourcesStore.createDraft.location} placeholder="https://example.test/catalog.json" />
+          <span>{t('sources.location')}</span>
+          <input bind:value={sourcesStore.createDraft.location} placeholder={t('sources.locationPlaceholder')} />
         </label>
 
         <label class="inline-control">
           <input bind:checked={sourcesStore.createDraft.enabled} type="checkbox" />
-          <span>Enabled</span>
+          <span>{t('sources.enabled')}</span>
         </label>
 
         <label class="inline-control">
@@ -258,36 +256,36 @@
             disabled={!sourceAllowsNetwork(sourcesStore.createDraft.kind)}
             type="checkbox"
           />
-          <span>Network allowed</span>
+          <span>{t('sources.networkAllowed')}</span>
         </label>
       </div>
 
       <div class="actions">
         <button class="primary" type="button" onclick={() => createSource()} disabled={sourcesStore.saving}>
           <Plus size={16} aria-hidden="true" />
-          Add
+          {t('sources.add')}
         </button>
       </div>
     </section>
 
-    <section class="source-list" aria-label="Configured sources">
+    <section class="source-list" aria-label={t('sources.configuredSources')}>
       {#if sourcesStore.state.sources.length === 0}
-        <div class="empty-row">No sources configured.</div>
+        <div class="empty-row">{t('sources.noSources')}</div>
       {:else}
         {#each sourcesStore.state.sources as source (source.id)}
           <article class="source-row">
             <div class="source-main">
               <input
-                aria-label={`Label for ${source.label}`}
+                aria-label={`${t('sources.label')} ${source.label}`}
                 value={sourcesStore.edits[source.id]?.label ?? source.label}
                 oninput={(event) => setSourceDraft(source.id, { label: event.currentTarget.value })}
               />
               <div class="source-meta">
                 <code>{sourceKindLabel(source.kind)}</code>
                 <StatusBadge status={source.enabled ? 'ok' : 'manualOnly'} />
-                <span>{source.configuration.status}</span>
+                <span>{sourceConfigStatusLabel(source.configuration.status)}</span>
               </div>
-              <p>{source.configuration.locationDisplay ?? 'No display location configured'}</p>
+              <p>{source.configuration.locationDisplay ?? t('sources.noDisplayLocation')}</p>
             </div>
 
             <div class="source-controls">
@@ -297,7 +295,7 @@
                   type="checkbox"
                   onchange={(event) => setSourceDraft(source.id, { enabled: event.currentTarget.checked })}
                 />
-                <span>Enabled</span>
+                <span>{t('sources.enabled')}</span>
               </label>
               <label class="inline-control">
                 <input
@@ -306,11 +304,11 @@
                   type="checkbox"
                   onchange={(event) => setSourceDraft(source.id, { networkAllowed: event.currentTarget.checked })}
                 />
-                <span>Network</span>
+                <span>{t('sources.network')}</span>
               </label>
               <button type="button" onclick={() => saveSource(source)} disabled={sourcesStore.saving}>
                 <Save size={16} aria-hidden="true" />
-                Save
+                {t('settings.save')}
               </button>
               <button
                 type="button"
@@ -318,7 +316,7 @@
                 disabled={!source.enabled || sourcesStore.syncingSourceId === source.id || sourcesStore.saving}
               >
                 <PlayCircle size={16} aria-hidden="true" />
-                Sync
+                {t('sources.sync')}
               </button>
               {#if sourceAllowsNetwork(source.kind)}
                 <button
@@ -327,12 +325,12 @@
                   disabled={!source.enabled || sourcesStore.syncingSourceId === source.id || sourcesStore.saving}
                 >
                   <RefreshCw size={16} aria-hidden="true" />
-                  Refresh
+                  {t('sources.refresh')}
                 </button>
               {/if}
               <button type="button" onclick={() => removeSource(source)} disabled={sourcesStore.saving}>
                 <Trash2 size={16} aria-hidden="true" />
-                Delete
+                {t('sources.delete')}
               </button>
             </div>
           </article>
@@ -340,24 +338,24 @@
       {/if}
     </section>
 
-    <section class="search-panel" aria-label="Catalog search">
+    <section class="search-panel" aria-label={t('sources.catalogSearch')}>
       <div class="panel-title">
         <Search size={16} aria-hidden="true" />
-        <h3>Catalog Search</h3>
+        <h3>{t('sources.catalogSearch')}</h3>
       </div>
 
       <div class="search-grid">
         <label>
-          <span>Query</span>
+          <span>{t('sources.query')}</span>
           <input
             value={sourcesStore.searchDraft.query}
-            placeholder="filesystem"
+            placeholder={t('sources.queryPlaceholder')}
             oninput={(event) => setSearchDraft({ query: event.currentTarget.value })}
           />
         </label>
 
         <label>
-          <span>Type</span>
+          <span>{t('catalog.type')}</span>
           <select
             value={sourcesStore.searchDraft.itemType}
             onchange={(event) => setSearchDraft({ itemType: event.currentTarget.value as '' | CatalogItemType })}
@@ -369,12 +367,12 @@
         </label>
 
         <label>
-          <span>Source</span>
+          <span>{t('sources.source')}</span>
           <select
             value={sourcesStore.searchDraft.sourceId}
             onchange={(event) => setSearchDraft({ sourceId: event.currentTarget.value })}
           >
-            <option value="">All sources</option>
+            <option value="">{t('filters.allSources')}</option>
             {#each sourcesStore.state.sources as source (source.id)}
               <option value={source.id}>{source.label}</option>
             {/each}
@@ -388,18 +386,18 @@
           disabled={sourcesStore.searching}
         >
           <Search size={16} aria-hidden="true" />
-          Search
+          {t('sources.search')}
         </button>
       </div>
 
-      <div class="view-grid" aria-label="Catalog view controls">
+      <div class="view-grid" aria-label={t('sources.viewControls')}>
         <label>
-          <span>Source kind</span>
+          <span>{t('sources.sourceKind')}</span>
           <select
             value={sourcesStore.searchDraft.sourceKind}
             onchange={(event) => setSearchDraft({ sourceKind: event.currentTarget.value as '' | SourceKind })}
           >
-            <option value="">All kinds</option>
+            <option value="">{t('filters.allKinds')}</option>
             {#each sourceKinds as kind}
               <option value={kind}>{sourceKindLabel(kind)}</option>
             {/each}
@@ -407,7 +405,7 @@
         </label>
 
         <label>
-          <span>Favorites</span>
+          <span>{t('sources.favorites')}</span>
           <select
             value={sourcesStore.searchDraft.favoriteFilter}
             onchange={(event) =>
@@ -420,51 +418,51 @@
         </label>
 
         <label>
-          <span>Metadata key</span>
+          <span>{t('sources.metadataKey')}</span>
           <input
             value={sourcesStore.searchDraft.metadataKey}
-            placeholder="capability"
+            placeholder={t('sources.metadataKeyPlaceholder')}
             oninput={(event) => setSearchDraft({ metadataKey: event.currentTarget.value })}
           />
         </label>
 
         <label>
-          <span>Sort</span>
+          <span>{t('sources.sort')}</span>
           <select
             value={sourcesStore.searchDraft.sortBy}
             onchange={(event) => setSearchDraft({ sortBy: event.currentTarget.value as CatalogSortKey })}
           >
             {#each sortKeys as sortKey}
-              <option value={sortKey}>{sortLabel(sortKey)}</option>
+              <option value={sortKey}>{catalogSortLabel(sortKey)}</option>
             {/each}
           </select>
         </label>
       </div>
 
       {#if sourcesStore.syncState}
-        <div class="sync-summary" aria-label="Last sync summary">
+        <div class="sync-summary" aria-label={t('sources.lastSyncSummary')}>
           <span>{sourceKindLabel(sourcesStore.syncState.sourceKind)}</span>
           <strong>{sourcesStore.syncState.summary.itemsIndexed}</strong>
-          <span>{sourcesStore.syncState.summary.message}</span>
+          <span>{activityMessageLabel(sourcesStore.syncState.summary.message)}</span>
         </div>
       {/if}
     </section>
 
     <div class="catalog-workspace">
-      <section class="catalog-results" aria-label="Catalog search results">
+      <section class="catalog-results" aria-label={t('catalog.searchResults')}>
         {#if sourcesStore.catalog}
-          <div class="result-summary" aria-label="Catalog result count">
-            <span>Showing</span>
+          <div class="result-summary" aria-label={t('catalog.resultCount')}>
+            <span>{t('catalog.showing')}</span>
             <strong>{catalogItems.length}</strong>
-            <span>of {sourcesStore.catalog.items.length}</span>
+            <span>{t('catalog.of')} {sourcesStore.catalog.items.length}</span>
           </div>
         {/if}
         {#if sourcesStore.searching && !sourcesStore.catalog}
-          <div class="empty-row">Loading catalog...</div>
+          <div class="empty-row">{t('catalog.loading')}</div>
         {:else if !sourcesStore.catalog || sourcesStore.catalog.items.length === 0}
-          <div class="empty-row">No catalog items available.</div>
+          <div class="empty-row">{t('catalog.noItems')}</div>
         {:else if catalogItems.length === 0}
-          <div class="empty-row">No catalog items match the current view filters.</div>
+          <div class="empty-row">{t('catalog.noMatches')}</div>
         {:else}
           {#each catalogItems as item (item.id)}
             {@const favorite = favoriteForItem(item.id)}
@@ -476,10 +474,18 @@
                 </div>
                 <p>{item.summary}</p>
                 <div class="catalog-meta">
-                  <code>{item.itemType}</code>
+                  <code>{catalogItemTypeLabel(item.itemType)}</code>
                   <span>{item.sourceLabel}</span>
-                  <span>{item.metadata.keys.join(', ') || 'metadata'}</span>
+                  <span>{item.metadata.keys.join(', ') || t('catalog.metadata')}</span>
                 </div>
+                {#if item.searchRank}
+                  <div class="rank-feedback" aria-label={t('sources.searchRelevance')}>
+                    <span>{item.searchRank.rankReason}</span>
+                    {#if item.searchRank.matchedFields.length > 0}
+                      <code>{item.searchRank.matchedFields.slice(0, 4).join(' / ')}</code>
+                    {/if}
+                  </div>
+                {/if}
               </div>
 
               <div class="catalog-actions">
@@ -489,17 +495,17 @@
                   disabled={sourcesStore.detailLoading}
                 >
                   <Info size={16} aria-hidden="true" />
-                  Details
+                  {t('sources.detail')}
                 </button>
                 {#if favorite}
                   <button type="button" onclick={() => removeFavorite(favorite)} disabled={favoritesStore.saving}>
                     <Trash2 size={16} aria-hidden="true" />
-                    Remove
+                    {t('favorites.remove')}
                   </button>
                 {:else}
                   <button type="button" onclick={() => saveFavorite(item.id)} disabled={favoritesStore.saving}>
                     <Bookmark size={16} aria-hidden="true" />
-                    Favorite
+                    {t('favorites.favorite')}
                   </button>
                 {/if}
               </div>
@@ -509,9 +515,9 @@
       </section>
 
       {#if sourcesStore.detailLoading || sourcesStore.detail}
-        <aside class="detail-panel" aria-label="Catalog detail">
+        <aside class="detail-panel" aria-label={t('sources.detailAria')}>
           {#if sourcesStore.detailLoading}
-            <div class="empty-inline">Loading detail...</div>
+            <div class="empty-inline">{t('sources.loadingDetail')}</div>
           {:else if sourcesStore.detail}
             {@const detail = sourcesStore.detail.item}
             {@const favorite = favoriteForItem(detail.id)}
@@ -520,7 +526,7 @@
                 <span>{catalogItemTypeLabel(detail.itemType)}</span>
                 <h3>{detail.name}</h3>
               </div>
-              <button type="button" aria-label="Close detail" onclick={() => closeCatalogDetail()}>
+              <button type="button" aria-label={t('sources.closeDetail')} onclick={() => closeCatalogDetail()}>
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
@@ -530,13 +536,21 @@
                 <FileText size={16} aria-hidden="true" />
                 <h4>{detailSummaryLabel(detail.itemType)}</h4>
               </div>
-              <p>{detail.summary || 'No cached summary available.'}</p>
+              <p>{detail.summary || t('sources.noCachedSummary')}</p>
+              {#if detail.searchRank}
+                <div class="rank-feedback detail-rank" aria-label={t('sources.searchRelevance')}>
+                  <span>{detail.searchRank.rankReason}</span>
+                  {#if detail.searchRank.matchedFields.length > 0}
+                    <code>{detail.searchRank.matchedFields.slice(0, 4).join(' / ')}</code>
+                  {/if}
+                </div>
+              {/if}
             </section>
 
-            <section class="detail-section" aria-label="Capabilities">
+            <section class="detail-section" aria-label={t('sources.capabilities')}>
               <div class="panel-title">
                 <Tags size={16} aria-hidden="true" />
-                <h4>Capabilities</h4>
+                <h4>{t('sources.capabilities')}</h4>
               </div>
               {#if detail.metadata.capabilities.length > 0}
                 <div class="detail-chips">
@@ -545,26 +559,26 @@
                   {/each}
                 </div>
               {:else}
-                <p>No capability metadata cached.</p>
+                <p>{t('sources.noCapabilityMetadata')}</p>
               {/if}
             </section>
 
-            <section class="detail-section" aria-label="Source provenance">
+            <section class="detail-section" aria-label={t('sources.provenance')}>
               <div class="panel-title">
                 <Database size={16} aria-hidden="true" />
-                <h4>Provenance</h4>
+                <h4>{t('sources.provenance')}</h4>
               </div>
               <dl class="detail-list">
                 <div>
-                  <dt>Source</dt>
+                  <dt>{t('sources.source')}</dt>
                   <dd>{detail.sourceLabel}</dd>
                 </div>
                 <div>
-                  <dt>Item ID</dt>
+                  <dt>{t('catalog.itemId')}</dt>
                   <dd><code>{detail.id}</code></dd>
                 </div>
                 <div>
-                  <dt>Updated</dt>
+                  <dt>{t('sources.updated')}</dt>
                   <dd>{detail.updatedAt}</dd>
                 </div>
                 {#each detail.metadata.provenance as fact}
@@ -576,10 +590,10 @@
               </dl>
             </section>
 
-            <section class="detail-section" aria-label="Metadata keys">
+            <section class="detail-section" aria-label={t('sources.metadataKeys')}>
               <div class="panel-title">
                 <Info size={16} aria-hidden="true" />
-                <h4>Metadata Keys</h4>
+                <h4>{t('sources.metadataKeys')}</h4>
               </div>
               {#if detail.metadata.keys.length > 0}
                 <div class="detail-chips">
@@ -588,14 +602,14 @@
                   {/each}
                 </div>
               {:else}
-                <p>No metadata keys cached.</p>
+                <p>{t('sources.noMetadataKeys')}</p>
               {/if}
             </section>
 
-            <section class="detail-section" aria-label="Safety boundary">
+            <section class="detail-section" aria-label={t('sources.safetyBoundary')}>
               <div class="panel-title">
                 <ShieldCheck size={16} aria-hidden="true" />
-                <h4>Safety Boundary</h4>
+                <h4>{t('sources.safetyBoundary')}</h4>
               </div>
               <ul class="safety-list">
                 {#each detail.metadata.safety as boundary}
@@ -604,10 +618,10 @@
               </ul>
             </section>
 
-            <section class="detail-section" aria-label="AI explain material">
+            <section class="detail-section" aria-label={t('sources.aiMaterial')}>
               <div class="panel-title">
                 <Sparkles size={16} aria-hidden="true" />
-                <h4>AI Material</h4>
+                <h4>{t('sources.aiMaterial')}</h4>
               </div>
               <div class="detail-actions">
                 <button
@@ -616,7 +630,7 @@
                   disabled={sourcesStore.aiMaterialLoading}
                 >
                   <Sparkles size={16} aria-hidden="true" />
-                  Preview material
+                  {t('sources.previewMaterial')}
                 </button>
                 <button
                   type="button"
@@ -624,7 +638,7 @@
                   disabled={sourcesStore.aiExplainLoading}
                 >
                   <Sparkles size={16} aria-hidden="true" />
-                  Generate local explanation
+                  {t('sources.generateLocalExplanation')}
                 </button>
                 <button
                   type="button"
@@ -636,49 +650,49 @@
                 </button>
               </div>
 
-              <div class="provider-gate-panel" aria-label="Provider gate status">
+              <div class="provider-gate-panel" aria-label={t('sources.providerGateStatus')}>
                 <div>
                   <strong>{providerGateLabel()}</strong>
                   <p>{providerGateDetail()}</p>
                 </div>
                 <dl class="detail-list">
                   <div>
-                    <dt>Material state</dt>
-                    <dd>{materialProviderState()}</dd>
+                    <dt>{t('sources.materialState')}</dt>
+                    <dd>{providerBoundaryStateLabel(materialProviderState())}</dd>
                   </div>
                   <div>
-                    <dt>Key source</dt>
-                    <dd>{settingsStore.providerStatus?.key.sourceToken ?? 'loading'}</dd>
+                    <dt>{t('sources.keySource')}</dt>
+                    <dd>{settingsStore.providerStatus?.key.sourceToken ?? t('sources.providerLoading')}</dd>
                   </div>
                   <div>
-                    <dt>Last side effect</dt>
-                    <dd>{sourcesStore.aiExplainSideEffect ?? 'none'}</dd>
+                    <dt>{t('sources.lastSideEffect')}</dt>
+                    <dd>{sideEffectLabel(sourcesStore.aiExplainSideEffect ?? 'none')}</dd>
                   </div>
                 </dl>
               </div>
 
               {#if sourcesStore.aiExplainLoading}
-                <p>Saving AI explanation...</p>
+                <p>{t('sources.savingAiExplanation')}</p>
               {:else if sourcesStore.aiExplanation?.explanation && sourcesStore.aiExplanation.item.id === detail.id}
                 {@const explanation = sourcesStore.aiExplanation.explanation}
-                <div class="ai-explanation-card" aria-label="Latest AI explanation">
-                  <strong>{explanation.riskLevel} risk</strong>
+                <div class="ai-explanation-card" aria-label={t('dashboard.aiExplanations')}>
+                  <strong>{riskLevelLabel(explanation.riskLevel)} {t('dashboard.aiExplanations')}</strong>
                   <p>{explanation.summary}</p>
                   <dl class="detail-list">
                     <div>
-                      <dt>Provider ref</dt>
+                      <dt>{t('sources.providerRef')}</dt>
                       <dd>{explanation.providerRef}</dd>
                     </div>
                     <div>
-                      <dt>Updated</dt>
+                      <dt>{t('sources.updated')}</dt>
                       <dd>{explanation.updatedAt}</dd>
                     </div>
                     <div>
-                      <dt>Safety</dt>
+                      <dt>{t('sources.safety')}</dt>
                       <dd>{explanation.report.safetySummary}</dd>
                     </div>
                     <div>
-                      <dt>Operations</dt>
+                      <dt>{t('sources.operations')}</dt>
                       <dd>{explanation.report.operationsSummary}</dd>
                     </div>
                   </dl>
@@ -686,44 +700,44 @@
               {/if}
 
               {#if sourcesStore.aiMaterialLoading}
-                <p>Loading safe material...</p>
+                <p>{t('sources.safeMaterialLoading')}</p>
               {:else if sourcesStore.aiMaterial && sourcesStore.aiMaterial.item.id === detail.id}
                 <dl class="detail-list">
                   <div>
-                    <dt>Provider</dt>
-                    <dd>{sourcesStore.aiMaterial.provider.state}</dd>
+                    <dt>{t('sources.provider')}</dt>
+                    <dd>{providerBoundaryStateLabel(sourcesStore.aiMaterial.provider.state)}</dd>
                   </div>
                   <div>
-                    <dt>Policy</dt>
-                    <dd>{sourcesStore.aiMaterial.redaction.policy}</dd>
+                    <dt>{t('sources.policy')}</dt>
+                    <dd>{redactionPolicyLabel(sourcesStore.aiMaterial.redaction.policy)}</dd>
                   </div>
                   <div>
-                    <dt>Material role</dt>
-                    <dd>{sourcesStore.aiMaterial.promptBoundary.untrustedMaterialRole}</dd>
+                    <dt>{t('sources.materialRole')}</dt>
+                    <dd>{materialRoleLabel(sourcesStore.aiMaterial.promptBoundary.untrustedMaterialRole)}</dd>
                   </div>
                 </dl>
 
                 {#if sourcesStore.aiMaterial.riskHints.length > 0}
-                  <div class="ai-risk-list" aria-label="AI risk hints">
+                  <div class="ai-risk-list" aria-label={t('sources.aiRiskHints')}>
                     {#each sourcesStore.aiMaterial.riskHints as hint}
                       <div>
-                        <strong>{hint.level}</strong>
-                        <span>{hint.category}</span>
-                        <p>{hint.message}</p>
+                        <strong>{riskLevelLabel(hint.level)}</strong>
+                        <span>{riskCategoryLabel(hint.category)}</span>
+                        <p>{activityMessageLabel(hint.message)}</p>
                       </div>
                     {/each}
                   </div>
                 {/if}
 
-                <div class="ai-material-sections" aria-label="AI material sections">
+                <div class="ai-material-sections" aria-label={t('sources.aiMaterialSections')}>
                   {#each sourcesStore.aiMaterial.material as section}
                     <div>
-                      <strong>{section.title}</strong>
-                      <span>{section.trust}{section.untrusted ? ' · untrusted data' : ''}</span>
+                      <strong>{materialSectionTitleLabel(section.title)}</strong>
+                      <span>{materialTrustLabel(section.trust)}{section.untrusted ? ` · ${t('sources.untrustedData')}` : ''}</span>
                       <dl class="detail-list">
                         {#each section.facts.slice(0, 4) as fact}
                           <div>
-                            <dt>{fact.label}</dt>
+                            <dt>{materialFactLabel(fact.label)}</dt>
                             <dd>{fact.value}</dd>
                           </div>
                         {/each}
@@ -732,32 +746,32 @@
                   {/each}
                 </div>
               {:else}
-                <p>Preview builds local redacted material first; provider calls require the gate above.</p>
+                <p>{t('sources.previewMaterialHint')}</p>
               {/if}
             </section>
 
-            <div class="favorite-editor" aria-label="Favorite metadata editor">
+            <div class="favorite-editor" aria-label={t('sources.favoriteMetadata')}>
               <div class="panel-title">
                 <Save size={16} aria-hidden="true" />
-                <h4>Favorite Metadata</h4>
+                <h4>{t('sources.favoriteMetadata')}</h4>
               </div>
 
               <label>
-                <span>Note</span>
+                <span>{t('sources.note')}</span>
                 <textarea
                   value={draftNote(detail.id)}
                   maxlength="240"
                   rows="3"
-                  placeholder="Short local note"
+                  placeholder={t('sources.shortNotePlaceholder')}
                   oninput={(event) => setFavoriteDraft(detail.id, { note: event.currentTarget.value })}
                 ></textarea>
               </label>
 
               <label>
-                <span>Tags</span>
+                <span>{t('sources.tags')}</span>
                 <input
                   value={draftTags(detail.id)}
-                  placeholder="sample, review"
+                  placeholder={t('sources.tagsPlaceholder')}
                   oninput={(event) => setFavoriteDraft(detail.id, { tagsText: event.currentTarget.value })}
                 />
               </label>
@@ -766,16 +780,16 @@
                 <button type="button" onclick={() => saveFavorite(detail.id)} disabled={favoritesStore.saving}>
                   {#if favorite}
                     <Save size={16} aria-hidden="true" />
-                    Save metadata
+                    {t('sources.saveMetadata')}
                   {:else}
                     <Bookmark size={16} aria-hidden="true" />
-                    Save favorite
+                    {t('sources.saveFavorite')}
                   {/if}
                 </button>
                 {#if favorite}
                   <button type="button" onclick={() => removeFavorite(favorite)} disabled={favoritesStore.saving}>
                     <Trash2 size={16} aria-hidden="true" />
-                    Remove favorite
+                    {t('sources.removeFavorite')}
                   </button>
                 {/if}
               </div>
@@ -1063,6 +1077,36 @@
 
   .catalog-meta {
     flex-wrap: wrap;
+  }
+
+  .rank-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--color-muted);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .rank-feedback span,
+  .rank-feedback code {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .rank-feedback code {
+    padding: 3px 6px;
+    border: 1px solid rgba(9, 105, 218, 0.2);
+    border-radius: 6px;
+    background: rgba(9, 105, 218, 0.06);
+    color: var(--color-text);
+    font-size: 11px;
+  }
+
+  .detail-rank {
+    padding-top: 2px;
   }
 
   .catalog-workspace {

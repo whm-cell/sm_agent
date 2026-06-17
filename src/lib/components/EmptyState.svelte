@@ -1,5 +1,6 @@
 <script lang="ts">
   import StatusBadge from '$lib/components/StatusBadge.svelte';
+  import { navigationLabel, navigationMessageLabel } from '$lib/i18n/labels';
   import type { NavigationSummary } from '$lib/types/ipc';
 
   let { item }: { item: NavigationSummary } = $props();
@@ -7,10 +8,10 @@
 
 <section class="empty-state" aria-labelledby={`${item.id}-title`}>
   <div class="title-row">
-    <h2 id={`${item.id}-title`}>{item.label}</h2>
+    <h2 id={`${item.id}-title`}>{navigationLabel(item.id, item.label)}</h2>
     <StatusBadge status={item.status} />
   </div>
-  <p>{item.message}</p>
+  <p>{navigationMessageLabel(item.id, item.message)}</p>
 </section>
 
 <style>

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { ChevronDown, ChevronUp, X } from '@lucide/svelte';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import { activityMessageLabel, jobEventTypeLabel, jobStatusLabel, jobTypeLabel } from '$lib/i18n/labels';
   import { activityStore, clearActivityJob, loadActivityJob } from '$lib/stores/activity.svelte';
   import type { ActivitySummary } from '$lib/types/ipc';
 
@@ -14,14 +16,14 @@
   } = $props();
 </script>
 
-<section class:expanded class="activity-drawer" aria-label="Activity drawer">
+<section class:expanded class="activity-drawer" aria-label={t('activity.aria')}>
   <button class="drawer-toggle" type="button" onclick={onToggle} aria-expanded={expanded}>
     {#if expanded}
       <ChevronDown size={16} aria-hidden="true" />
     {:else}
       <ChevronUp size={16} aria-hidden="true" />
     {/if}
-    <span>Activity</span>
+    <span>{t('activity.title')}</span>
     <strong>{activity.length}</strong>
   </button>
 
@@ -34,52 +36,52 @@
           class:selectable={Boolean(event.jobId)}
           disabled={!event.jobId}
           onclick={() => event.jobId && loadActivityJob(event.jobId)}
-          title={event.jobId ? 'Open job detail' : event.eventType}
+          title={event.jobId ? t('activity.openJobDetail') : jobEventTypeLabel(event.eventType)}
         >
-          <span>{event.eventType}</span>
-          <p>{event.message}</p>
+          <span>{jobEventTypeLabel(event.eventType)}</span>
+          <p>{activityMessageLabel(event.message)}</p>
           <time datetime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString()}</time>
         </button>
       {/each}
     </div>
 
     {#if activityStore.detailLoading}
-      <div class="job-detail loading">Loading job detail...</div>
+      <div class="job-detail loading">{t('activity.loadingDetail')}</div>
     {:else if activityStore.selectedJob}
-      <section class="job-detail" aria-label="Activity job detail">
+      <section class="job-detail" aria-label={t('activity.detailAria')}>
         <div class="detail-header">
           <div>
-            <strong>{activityStore.selectedJob.job.jobType}</strong>
+            <strong>{jobTypeLabel(activityStore.selectedJob.job.jobType)}</strong>
             <span>{activityStore.selectedJob.job.id}</span>
           </div>
-          <button type="button" onclick={clearActivityJob} title="Close job detail">
+          <button type="button" onclick={clearActivityJob} title={t('activity.closeDetail')}>
             <X size={15} aria-hidden="true" />
           </button>
         </div>
 
         <dl>
           <div>
-            <dt>Status</dt>
-            <dd>{activityStore.selectedJob.job.status}</dd>
+            <dt>{t('activity.status')}</dt>
+            <dd>{jobStatusLabel(activityStore.selectedJob.job.status)}</dd>
           </div>
           <div>
-            <dt>Items</dt>
+            <dt>{t('activity.items')}</dt>
             <dd>{activityStore.selectedJob.summary.succeeded}/{activityStore.selectedJob.summary.totalItems}</dd>
           </div>
           <div>
-            <dt>Events</dt>
+            <dt>{t('activity.events')}</dt>
             <dd>{activityStore.selectedJob.transcript.persistedEventCount}/{activityStore.selectedJob.transcript.eventCount}</dd>
           </div>
           <div>
-            <dt>Streaming</dt>
+            <dt>{t('activity.streaming')}</dt>
             <dd>{activityStore.selectedJob.transcript.streaming}</dd>
           </div>
           <div>
-            <dt>Concurrency</dt>
+            <dt>{t('activity.concurrency')}</dt>
             <dd>{activityStore.selectedJob.summary.scheduler.maxConcurrency}</dd>
           </div>
           <div>
-            <dt>Batches</dt>
+            <dt>{t('activity.batches')}</dt>
             <dd>{activityStore.selectedJob.summary.scheduler.scheduledBatches}</dd>
           </div>
         </dl>
@@ -87,8 +89,8 @@
         <div class="detail-events">
           {#each activityStore.selectedJob.events as event}
             <div>
-              <span>{event.eventType}</span>
-              <p>{event.message}</p>
+              <span>{jobEventTypeLabel(event.eventType)}</span>
+              <p>{activityMessageLabel(event.message)}</p>
             </div>
           {/each}
         </div>

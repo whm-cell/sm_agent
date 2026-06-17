@@ -11,6 +11,16 @@
   } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { catalogList, catalogSeedSamples } from '$lib/api/commands';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import {
+    activityMessageLabel,
+    appErrorMessage,
+    catalogItemTypeLabel,
+    healthStatusLabel,
+    jobEventTypeLabel,
+    jobStatusLabel,
+    versionStatusLabel
+  } from '$lib/i18n/labels';
   import {
     runHealthCheck,
     runHealthCheckMany,
@@ -114,38 +124,38 @@
   }
 </script>
 
-<section class="health-panel" aria-label="Health and version jobs">
+<section class="health-panel" aria-label={t('health.aria')}>
   <div class="panel-toolbar">
-    <button type="button" onclick={refreshCatalog} disabled={loadingCatalog} title="Refresh catalog">
+    <button type="button" onclick={refreshCatalog} disabled={loadingCatalog} title={t('health.refreshCatalog')}>
       <RefreshCw size={16} aria-hidden="true" />
     </button>
     <button type="button" onclick={seedSamples} disabled={loadingCatalog || jobsState.loading}>
       <Tags size={16} aria-hidden="true" />
-      <span>Seed Samples</span>
+      <span>{t('health.seedSamples')}</span>
     </button>
     <button type="button" onclick={runAllHealth} disabled={!canRun}>
       <HeartPulse size={16} aria-hidden="true" />
-      <span>Run Health</span>
+      <span>{t('health.runHealth')}</span>
     </button>
     <button type="button" onclick={runAllVersions} disabled={!canRun}>
       <PlayCircle size={16} aria-hidden="true" />
-      <span>Run Versions</span>
+      <span>{t('health.runVersions')}</span>
     </button>
     <button
       type="button"
       onclick={() => jobsState.activeJobId && cancelJob(jobsState.activeJobId)}
       disabled={!jobsState.loading || !jobsState.activeJobId || jobsState.cancelling}
-      title="Cancel running job"
+      title={t('health.cancelRunningJob')}
     >
       <Square size={14} aria-hidden="true" />
-      <span>{jobsState.cancelling ? 'Cancelling' : 'Cancel'}</span>
+      <span>{jobsState.cancelling ? t('health.cancelling') : t('health.cancel')}</span>
     </button>
   </div>
 
   {#if error || jobsState.error}
     <div class="error-panel" role="alert">
       <strong>{(error ?? jobsState.error)?.code}</strong>
-      <p>{(error ?? jobsState.error)?.message}</p>
+      <p>{appErrorMessage(error ?? jobsState.error)}</p>
     </div>
   {/if}
 
@@ -153,34 +163,34 @@
     <article>
       <div class="panel-title">
         <HeartPulse size={16} aria-hidden="true" />
-        <h2>Catalog Jobs</h2>
+        <h2>{t('health.catalogJobs')}</h2>
       </div>
       <div class="item-list">
         {#each catalog?.items ?? [] as item}
           <div class="item-row">
             <div>
               <strong>{item.name}</strong>
-              <span>{item.sourceLabel} · {item.itemType}</span>
+              <span>{item.sourceLabel} · {catalogItemTypeLabel(item.itemType)}</span>
             </div>
             <div class="row-actions">
-              <button type="button" onclick={() => runOneHealth(item.id)} disabled={jobsState.loading}>
+              <button type="button" onclick={() => runOneHealth(item.id)} disabled={jobsState.loading} title={t('health.runHealth')}>
                 <HeartPulse size={15} aria-hidden="true" />
               </button>
-              <button type="button" onclick={() => runOneVersion(item.id)} disabled={jobsState.loading}>
+              <button type="button" onclick={() => runOneVersion(item.id)} disabled={jobsState.loading} title={t('health.runVersions')}>
                 <PlayCircle size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onclick={() => showHistory(item.id)}
                 disabled={jobsState.historyLoading}
-                title="Show item history"
+                title={t('health.showItemHistory')}
               >
                 <History size={15} aria-hidden="true" />
               </button>
             </div>
           </div>
         {:else}
-          <p class="empty">No cached catalog items.</p>
+          <p class="empty">{t('health.noCachedCatalogItems')}</p>
         {/each}
       </div>
     </article>
@@ -188,18 +198,18 @@
     <article>
       <div class="panel-title">
         <Activity size={16} aria-hidden="true" />
-        <h2>Last Job</h2>
+        <h2>{t('health.lastJob')}</h2>
       </div>
       {#if jobsState.loading && liveEvents.length > 0}
         <div class="last-job-header">
           <span>{jobsState.activeJobId}</span>
-          <strong>Streaming</strong>
+          <strong>{t('health.streaming')}</strong>
         </div>
         <div class="event-list">
           {#each liveEvents as event}
             <div>
-              <span>{event.eventType}</span>
-              <p>{event.message}</p>
+              <span>{jobEventTypeLabel(event.eventType)}</span>
+              <p>{activityMessageLabel(event.message)}</p>
             </div>
           {/each}
         </div>
@@ -209,91 +219,91 @@
           <button
             type="button"
             onclick={() => jobsState.lastRun && loadActivityJob(jobsState.lastRun.job.id)}
-            title="Open job detail"
+            title={t('health.openJobDetail')}
           >
             <ListTree size={15} aria-hidden="true" />
-            <span>Detail</span>
+            <span>{t('health.detail')}</span>
           </button>
         </div>
         <dl>
           <div>
-            <dt>Status</dt>
-            <dd>{jobsState.lastRun.job.status}</dd>
+            <dt>{t('health.status')}</dt>
+            <dd>{jobStatusLabel(jobsState.lastRun.job.status)}</dd>
           </div>
           <div>
-            <dt>Items</dt>
+            <dt>{t('health.items')}</dt>
             <dd>{jobsState.lastRun.summary.succeeded}/{jobsState.lastRun.summary.totalItems}</dd>
           </div>
           <div>
-            <dt>Unknown</dt>
+            <dt>{t('health.unknown')}</dt>
             <dd>{jobsState.lastRun.summary.unknown}</dd>
           </div>
           <div>
-            <dt>Events</dt>
+            <dt>{t('health.events')}</dt>
             <dd>{jobsState.lastRun.events.length}</dd>
           </div>
           <div>
-            <dt>Concurrency</dt>
+            <dt>{t('health.concurrency')}</dt>
             <dd>{jobsState.lastRun.summary.scheduler.maxConcurrency}</dd>
           </div>
           <div>
-            <dt>Batches</dt>
+            <dt>{t('health.batches')}</dt>
             <dd>{jobsState.lastRun.summary.scheduler.scheduledBatches}</dd>
           </div>
         </dl>
         <div class="event-list">
           {#each jobsState.lastRun.events as event}
             <div>
-              <span>{event.eventType}</span>
-              <p>{event.message}</p>
+              <span>{jobEventTypeLabel(event.eventType)}</span>
+              <p>{activityMessageLabel(event.message)}</p>
             </div>
           {/each}
         </div>
       {:else}
-        <p class="empty">No job transcript.</p>
+        <p class="empty">{t('health.noJobTranscript')}</p>
       {/if}
     </article>
 
     <article>
       <div class="panel-title">
         <History size={16} aria-hidden="true" />
-        <h2>Item History</h2>
+        <h2>{t('health.itemHistory')}</h2>
       </div>
       {#if jobsState.historyLoading}
-        <p class="empty">Loading item history...</p>
+        <p class="empty">{t('health.loadingItemHistory')}</p>
       {:else if jobsState.history}
         <div class="history-header">
           <strong>{historyItem?.name ?? jobsState.history.itemId}</strong>
-          <span>{jobsState.history.healthResults.length} health · {jobsState.history.versionResults.length} version</span>
+          <span>{jobsState.history.healthResults.length} {t('health.health')} · {jobsState.history.versionResults.length} {t('health.version')}</span>
         </div>
 
         <div class="history-section">
-          <h3>Health</h3>
+          <h3>{t('health.health')}</h3>
           {#each jobsState.history.healthResults as result}
             <div class="history-row">
-              <span>{result.status}</span>
-              <p>{result.message}</p>
+              <span>{healthStatusLabel(result.status)}</span>
+              <p>{activityMessageLabel(result.message)}</p>
               <time>{new Date(result.checkedAt).toLocaleString()}</time>
             </div>
           {:else}
-            <p class="empty">No health history for this item.</p>
+            <p class="empty">{t('health.noHealthHistory')}</p>
           {/each}
         </div>
 
         <div class="history-section">
-          <h3>Versions</h3>
+          <h3>{t('health.versions')}</h3>
           {#each jobsState.history.versionResults as result}
             <div class="history-row">
-              <span>{result.status}</span>
-              <p>{result.installedVersion || 'unknown'} → {result.latestVersion || 'unknown'}</p>
+              <span>{versionStatusLabel(result.status)}</span>
+              <p>{result.installedVersion || t('status.unknown')} → {result.latestVersion || t('status.unknown')}</p>
               <time>{new Date(result.checkedAt).toLocaleString()}</time>
             </div>
           {:else}
-            <p class="empty">No version history for this item.</p>
+            <p class="empty">{t('health.noVersionHistory')}</p>
           {/each}
         </div>
       {:else}
-        <p class="empty">Select a catalog item to inspect recent health and version results.</p>
+        <p class="empty">{t('health.selectItem')}</p>
       {/if}
     </article>
   </section>

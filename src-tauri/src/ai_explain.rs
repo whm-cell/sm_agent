@@ -1500,6 +1500,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: None,
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),
@@ -1614,6 +1615,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: None,
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),
@@ -1683,6 +1685,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: Some(false),
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),
@@ -1734,6 +1737,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: Some(true),
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),
@@ -1800,6 +1804,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: Some(true),
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),
@@ -1893,6 +1898,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: Some(true),
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),
@@ -1963,6 +1969,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: Some(true),
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),
@@ -2070,6 +2077,7 @@ mod tests {
         settings::update_settings(
             &conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: Some(true),
                 manual_sync_only: None,
                 ai_explain_enabled: Some(true),

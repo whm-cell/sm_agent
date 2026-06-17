@@ -1,6 +1,4 @@
 import {
-  catalogList,
-  catalogSeedSamples,
   favoritesDelete,
   favoritesExportJson,
   favoritesImportJson,
@@ -11,7 +9,6 @@ import {
 import { loadActivity } from '$lib/stores/activity.svelte';
 import type {
   AppError,
-  CatalogState,
   FavoriteRecord,
   FavoritesImportSummary,
   FavoritesState
@@ -23,7 +20,6 @@ export type FavoriteDraft = {
 };
 
 type FavoritesStoreState = {
-  catalog?: CatalogState;
   favorites?: FavoritesState;
   drafts: Record<string, FavoriteDraft>;
   exportPayload: string;
@@ -49,8 +45,7 @@ export async function loadFavoritesWorkspace(): Promise<void> {
   favoritesStore.error = undefined;
 
   try {
-    const [catalogResponse, favoritesResponse] = await Promise.all([catalogList(), favoritesList()]);
-    favoritesStore.catalog = catalogResponse.data;
+    const favoritesResponse = await favoritesList();
     applyFavorites(favoritesResponse.data);
     favoritesStore.source = commandSource();
   } catch (error) {
@@ -69,22 +64,6 @@ export async function loadFavorites(): Promise<void> {
     favoritesStore.source = commandSource();
   } catch (error) {
     favoritesStore.error = normalizeAppError(error);
-  }
-}
-
-export async function seedSampleCatalog(): Promise<void> {
-  favoritesStore.saving = true;
-  favoritesStore.error = undefined;
-
-  try {
-    const response = await catalogSeedSamples();
-    favoritesStore.catalog = response.data;
-    favoritesStore.source = commandSource();
-    await loadActivity();
-  } catch (error) {
-    favoritesStore.error = normalizeAppError(error);
-  } finally {
-    favoritesStore.saving = false;
   }
 }
 

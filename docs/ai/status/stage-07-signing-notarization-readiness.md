@@ -73,6 +73,6 @@
 
 ## 关联文档
 
-- [Stage-07 Handoff](../handoffs/active/stage-07-signing-notarization-readiness.md)
+- [Stage-07 Handoff](../handoffs/archive/stage-07-signing-notarization-readiness.md)
 - [Stage-06 Packaging Status](./stage-06-packaging-beta-distribution.md)
 - [MCP Browser Verification Matrix](../standards/mcp-browser-verification-matrix.md)

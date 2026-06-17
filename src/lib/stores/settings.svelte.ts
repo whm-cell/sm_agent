@@ -7,9 +7,17 @@ import {
   settingsReset,
   settingsUpdate
 } from '$lib/api/commands';
-import type { AiProviderStatusState, AppError, SafeOutputPolicy, SettingsState } from '$lib/types/ipc';
+import { setLocale } from '$lib/i18n/i18n.svelte';
+import type {
+  AiProviderStatusState,
+  AppError,
+  AppLocale,
+  SafeOutputPolicy,
+  SettingsState
+} from '$lib/types/ipc';
 
 type SettingsDraft = {
+  locale: AppLocale;
   networkEnabled: boolean;
   manualSyncOnly: boolean;
   aiExplainEnabled: boolean;
@@ -44,10 +52,8 @@ export async function loadSettings(): Promise<void> {
       settingsGet(),
       aiProviderStatus()
     ]);
-    settingsStore.state = settingsResponse.data;
+    applySettingsState(settingsResponse.data);
     settingsStore.providerStatus = providerResponse.data;
-    settingsStore.draft = toDraft(settingsResponse.data);
-    settingsStore.source = commandSource();
   } catch (error) {
     settingsStore.error = normalizeAppError(error);
   } finally {
@@ -66,10 +72,8 @@ export async function saveSettings(): Promise<void> {
   try {
     const response = await settingsUpdate(settingsStore.draft);
     const providerResponse = await aiProviderStatus();
-    settingsStore.state = response.data;
+    applySettingsState(response.data);
     settingsStore.providerStatus = providerResponse.data;
-    settingsStore.draft = toDraft(response.data);
-    settingsStore.source = commandSource();
   } catch (error) {
     settingsStore.error = normalizeAppError(error);
   } finally {
@@ -84,10 +88,8 @@ export async function resetSettings(): Promise<void> {
   try {
     const response = await settingsReset();
     const providerResponse = await aiProviderStatus();
-    settingsStore.state = response.data;
+    applySettingsState(response.data);
     settingsStore.providerStatus = providerResponse.data;
-    settingsStore.draft = toDraft(response.data);
-    settingsStore.source = commandSource();
   } catch (error) {
     settingsStore.error = normalizeAppError(error);
   } finally {
@@ -97,6 +99,15 @@ export async function resetSettings(): Promise<void> {
 
 export function setProviderKeyDraft(value: string): void {
   settingsStore.providerKeyDraft = value;
+}
+
+export function setSettingsLocale(locale: AppLocale): void {
+  if (!settingsStore.draft) {
+    return;
+  }
+
+  settingsStore.draft.locale = locale;
+  setLocale(locale);
 }
 
 export async function saveProviderKey(): Promise<void> {
@@ -115,9 +126,7 @@ export async function saveProviderKey(): Promise<void> {
     settingsStore.providerStatus = response.data;
     settingsStore.providerKeyDraft = '';
     const settingsResponse = await settingsGet();
-    settingsStore.state = settingsResponse.data;
-    settingsStore.draft = toDraft(settingsResponse.data);
-    settingsStore.source = commandSource();
+    applySettingsState(settingsResponse.data);
   } catch (error) {
     settingsStore.error = normalizeAppError(error);
   } finally {
@@ -140,9 +149,7 @@ export async function clearProviderKey(): Promise<void> {
     settingsStore.providerStatus = response.data;
     settingsStore.providerKeyDraft = '';
     const settingsResponse = await settingsGet();
-    settingsStore.state = settingsResponse.data;
-    settingsStore.draft = toDraft(settingsResponse.data);
-    settingsStore.source = commandSource();
+    applySettingsState(settingsResponse.data);
   } catch (error) {
     settingsStore.error = normalizeAppError(error);
   } finally {
@@ -150,8 +157,16 @@ export async function clearProviderKey(): Promise<void> {
   }
 }
 
+function applySettingsState(state: SettingsState): void {
+  settingsStore.state = state;
+  settingsStore.draft = toDraft(state);
+  settingsStore.source = commandSource();
+  setLocale(state.settings.locale);
+}
+
 function toDraft(state: SettingsState): SettingsDraft {
   return {
+    locale: state.settings.locale,
     networkEnabled: state.settings.networkEnabled,
     manualSyncOnly: state.settings.manualSyncOnly,
     aiExplainEnabled: state.settings.aiExplainEnabled,

@@ -17,6 +17,7 @@ pub enum SourceKind {
     GitHubRepository,
     LocalSkillDirectory,
     CustomJsonCatalog,
+    OpenSkillsCatalog,
 }
 
 impl SourceKind {
@@ -26,6 +27,7 @@ impl SourceKind {
             Self::GitHubRepository => "gitHubRepository",
             Self::LocalSkillDirectory => "localSkillDirectory",
             Self::CustomJsonCatalog => "customJsonCatalog",
+            Self::OpenSkillsCatalog => "openSkillsCatalog",
         }
     }
 
@@ -35,6 +37,7 @@ impl SourceKind {
             "gitHubRepository" => Ok(Self::GitHubRepository),
             "localSkillDirectory" => Ok(Self::LocalSkillDirectory),
             "customJsonCatalog" => Ok(Self::CustomJsonCatalog),
+            "openSkillsCatalog" => Ok(Self::OpenSkillsCatalog),
             _ => Err(AppError::storage("A local source has an unknown type.")),
         }
     }
@@ -44,7 +47,10 @@ impl SourceKind {
     }
 
     fn requires_location(&self) -> bool {
-        matches!(self, Self::CustomJsonCatalog | Self::LocalSkillDirectory)
+        matches!(
+            self,
+            Self::CustomJsonCatalog | Self::LocalSkillDirectory | Self::OpenSkillsCatalog
+        )
     }
 }
 
@@ -494,7 +500,9 @@ fn validate_location(kind: SourceKind, location: Option<&str>) -> Result<Option<
     }
 
     match kind {
-        SourceKind::OfficialRegistry | SourceKind::GitHubRepository => {
+        SourceKind::OfficialRegistry
+        | SourceKind::GitHubRepository
+        | SourceKind::OpenSkillsCatalog => {
             if !value.starts_with("https://") {
                 return Err(AppError::validation(
                     "Network source locations must use https URLs.",
@@ -674,6 +682,26 @@ mod tests {
         .expect_err("tokenized source URL should fail");
 
         assert_eq!(err.code, "VALIDATION_ERROR");
+    }
+
+    #[test]
+    fn open_skills_source_requires_https_location() {
+        let path = storage::test_database_path("sources-open-skills-https");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let err = create_source(
+            &conn,
+            SourceCreateRequest {
+                label: "Open Skills".to_string(),
+                kind: SourceKind::OpenSkillsCatalog,
+                enabled: true,
+                network_allowed: true,
+                location: Some("http://skills.example.test/catalog.json".to_string()),
+            },
+        )
+        .expect_err("open skills source should require https");
+
+        assert_eq!(err.code, "VALIDATION_ERROR");
+        assert!(err.message.contains("https"));
     }
 
     #[test]

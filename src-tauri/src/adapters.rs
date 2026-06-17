@@ -1,3 +1,4 @@
+use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -16,13 +17,19 @@ use crate::network::{
 };
 use crate::redaction;
 use crate::settings;
-use crate::source_parsers::{parse_github_repository_catalog, parse_official_registry_catalog};
+use crate::source_parsers::{
+    parse_github_repository_catalog, parse_official_registry_catalog, parse_open_skills_catalog,
+};
 use crate::sources::{self, SourceKind, SourceSyncConfig};
 
 const MAX_SKILL_SCAN_DEPTH: usize = 5;
 const MAX_SKILL_FILES: usize = 200;
 const MAX_SKILL_FILE_BYTES: u64 = 64 * 1024;
 const MAX_CUSTOM_JSON_ITEMS: usize = 500;
+const MAX_CATALOG_NAME_LENGTH: usize = 120;
+const MAX_CATALOG_SUMMARY_LENGTH: usize = 500;
+const MAX_SEARCH_MATERIAL_ITEMS: usize = 8;
+const MAX_SEARCH_MATERIAL_LENGTH: usize = 120;
 
 type CatalogParser = fn(&str, &str) -> Result<Vec<CatalogItemDraft>, AppError>;
 
@@ -128,6 +135,13 @@ fn sync_source_with_transport<T: NetworkTransport>(
             RemoteCatalogKind::GitHubRepository,
             force_refresh,
         )?,
+        SourceKind::OpenSkillsCatalog => sync_network_catalog(
+            conn,
+            &source,
+            network_transport,
+            RemoteCatalogKind::OpenSkills,
+            force_refresh,
+        )?,
     };
 
     for draft in outcome.drafts {
@@ -179,7 +193,7 @@ impl SourceAdapter for LocalSkillDirectoryAdapter {
             .location
             .as_deref()
             .ok_or_else(|| AppError::validation("Local skill directory location is missing."))?;
-        let root = Path::new(location);
+        let root = expand_local_path(location);
         if !root.is_dir() {
             return Err(AppError::validation(
                 "Local skill directory was not found or is not a directory.",
@@ -187,7 +201,7 @@ impl SourceAdapter for LocalSkillDirectoryAdapter {
         }
 
         let mut skill_files = Vec::new();
-        collect_skill_files(root, 0, &mut skill_files)?;
+        collect_skill_files(&root, 0, &mut skill_files)?;
 
         let drafts = skill_files
             .into_iter()
@@ -200,6 +214,22 @@ impl SourceAdapter for LocalSkillDirectoryAdapter {
             message: "Source sync completed from local metadata.".to_string(),
         })
     }
+}
+
+fn expand_local_path(location: &str) -> PathBuf {
+    let location = location.trim();
+    if location == "~" {
+        if let Some(home) = env::var_os("HOME") {
+            return PathBuf::from(home);
+        }
+    }
+    if let Some(rest) = location.strip_prefix("~/") {
+        if let Some(home) = env::var_os("HOME") {
+            return PathBuf::from(home).join(rest);
+        }
+    }
+
+    PathBuf::from(location)
 }
 
 impl SourceAdapter for CustomJsonCatalogAdapter {
@@ -265,6 +295,7 @@ enum RemoteCatalogKind {
     CustomJson,
     OfficialRegistry,
     GitHubRepository,
+    OpenSkills,
 }
 
 fn sync_network_catalog<T: NetworkTransport>(
@@ -380,6 +411,7 @@ fn network_catalog_location(
         RemoteCatalogKind::CustomJson => Ok(location.to_string()),
         RemoteCatalogKind::OfficialRegistry => official_registry_servers_url(location),
         RemoteCatalogKind::GitHubRepository => github_repository_api_url(location),
+        RemoteCatalogKind::OpenSkills => Ok(location.to_string()),
     }
 }
 
@@ -427,6 +459,7 @@ fn remote_catalog_parser(kind: RemoteCatalogKind) -> CatalogParser {
         RemoteCatalogKind::CustomJson => parse_custom_json_catalog,
         RemoteCatalogKind::OfficialRegistry => parse_official_registry_catalog,
         RemoteCatalogKind::GitHubRepository => parse_github_repository_catalog,
+        RemoteCatalogKind::OpenSkills => parse_open_skills_catalog,
     }
 }
 
@@ -435,6 +468,7 @@ fn remote_catalog_label(kind: RemoteCatalogKind) -> &'static str {
         RemoteCatalogKind::CustomJson => "custom JSON",
         RemoteCatalogKind::OfficialRegistry => "Official Registry",
         RemoteCatalogKind::GitHubRepository => "GitHub repository",
+        RemoteCatalogKind::OpenSkills => "Open Skills",
     }
 }
 
@@ -684,13 +718,19 @@ fn skill_file_to_catalog_item(
     Ok(CatalogItemDraft {
         id: format!("local-skill-{}", &content_hash[..16]),
         source_id: source.id.clone(),
-        name: parsed.name,
+        name: bounded_display(&parsed.name, MAX_CATALOG_NAME_LENGTH),
         item_type: CatalogItemType::AgentSkill,
-        summary: parsed.summary,
+        summary: bounded_display(&parsed.summary, MAX_CATALOG_SUMMARY_LENGTH),
         metadata: json!({
             "adapter": "localSkillDirectory",
             "contentHash": content_hash,
             "fileName": path.file_name().and_then(|name| name.to_str()).unwrap_or("SKILL.md"),
+            "headings": parsed.headings,
+            "useCases": parsed.use_cases,
+            "keywords": parsed.keywords,
+            "domains": parsed.domains,
+            "tools": parsed.tools,
+            "capabilities": parsed.capabilities,
             "hasScripts": parent.join("scripts").is_dir(),
             "hasReferences": parent.join("references").is_dir(),
             "hasAssets": parent.join("assets").is_dir()
@@ -732,12 +772,19 @@ fn custom_json_item_to_catalog_item(
     Ok(CatalogItemDraft {
         id: format!("{}-{}", source_id, slug_id(&external_id)),
         source_id: source_id.to_string(),
-        name,
+        name: bounded_display(&name, MAX_CATALOG_NAME_LENGTH),
         item_type,
-        summary: redaction::redact_for_display(summary),
+        summary: bounded_display(summary, MAX_CATALOG_SUMMARY_LENGTH),
         metadata: json!({
             "adapter": "customJsonCatalog",
-            "externalId": external_id
+            "externalId": external_id,
+            "keywords": bounded_metadata_values(object.get("keywords")),
+            "capabilities": bounded_metadata_values(object.get("capabilities")),
+            "domains": bounded_metadata_values(object.get("domains")),
+            "tools": bounded_metadata_values(object.get("tools")),
+            "installCount": object.get("installCount").and_then(Value::as_u64),
+            "sourceReputation": bounded_optional_metadata_string(object.get("sourceReputation")),
+            "auditStatus": bounded_optional_metadata_string(object.get("auditStatus"))
         }),
     })
 }
@@ -752,10 +799,30 @@ fn parse_skill_markdown(content: &str, path: &Path) -> ParsedSkillMarkdown {
         .and_then(|text| frontmatter_value(text, "description"))
         .or_else(|| first_body_summary(body))
         .unwrap_or_else(|| "Local Agent Skill metadata.".to_string());
+    let headings = markdown_headings(body);
+    let use_cases = markdown_use_cases(body);
+    let keywords = frontmatter
+        .map(|text| frontmatter_list_value(text, "keywords"))
+        .unwrap_or_default();
+    let domains = frontmatter
+        .map(|text| frontmatter_list_value(text, "domains"))
+        .unwrap_or_default();
+    let tools = frontmatter
+        .map(|text| frontmatter_list_value(text, "tools"))
+        .unwrap_or_default();
+    let capabilities = frontmatter
+        .map(|text| frontmatter_list_value(text, "capabilities"))
+        .unwrap_or_default();
 
     ParsedSkillMarkdown {
-        name: redaction::redact_for_display(&name),
-        summary: redaction::redact_for_display(&summary),
+        name,
+        summary,
+        headings,
+        use_cases,
+        keywords,
+        domains,
+        tools,
+        capabilities,
     }
 }
 
@@ -763,6 +830,12 @@ fn parse_skill_markdown(content: &str, path: &Path) -> ParsedSkillMarkdown {
 struct ParsedSkillMarkdown {
     name: String,
     summary: String,
+    headings: Vec<String>,
+    use_cases: Vec<String>,
+    keywords: Vec<String>,
+    domains: Vec<String>,
+    tools: Vec<String>,
+    capabilities: Vec<String>,
 }
 
 fn split_frontmatter(content: &str) -> (Option<&str>, &str) {
@@ -791,11 +864,167 @@ fn frontmatter_value(frontmatter: &str, key: &str) -> Option<String> {
     })
 }
 
+fn frontmatter_list_value(frontmatter: &str, key: &str) -> Vec<String> {
+    let Some(value) = frontmatter_value(frontmatter, key) else {
+        return Vec::new();
+    };
+
+    bounded_search_material_list(&value)
+}
+
 fn first_body_summary(body: &str) -> Option<String> {
     body.lines()
         .map(str::trim)
         .find(|line| !line.is_empty() && !line.starts_with('#'))
         .map(ToString::to_string)
+}
+
+fn markdown_headings(body: &str) -> Vec<String> {
+    let mut headings = Vec::new();
+    for line in body.lines() {
+        let trimmed = line.trim_start();
+        if !trimmed.starts_with('#') {
+            continue;
+        }
+        let heading = trimmed.trim_start_matches('#').trim();
+        push_search_material(&mut headings, heading);
+    }
+    headings
+}
+
+fn markdown_use_cases(body: &str) -> Vec<String> {
+    let mut use_cases = Vec::new();
+    let mut in_search_section = false;
+
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('#') {
+            let heading = trimmed.trim_start_matches('#').trim().to_ascii_lowercase();
+            in_search_section = is_search_material_heading(&heading);
+            continue;
+        }
+
+        let lower = trimmed.to_ascii_lowercase();
+        if in_search_section || is_use_case_line(&lower) {
+            push_search_material(&mut use_cases, clean_markdown_list_item(trimmed));
+        }
+    }
+
+    use_cases
+}
+
+fn is_search_material_heading(heading: &str) -> bool {
+    heading.contains("when to use")
+        || heading.contains("use case")
+        || heading.contains("capabilit")
+        || heading.contains("trigger")
+        || heading.contains("tool")
+        || heading.contains("domain")
+}
+
+fn is_use_case_line(line_lower: &str) -> bool {
+    line_lower.contains("use when")
+        || line_lower.contains("use this skill")
+        || line_lower.contains("trigger")
+}
+
+fn clean_markdown_list_item(value: &str) -> &str {
+    value
+        .trim_start_matches(|character: char| {
+            character == '-' || character == '*' || character.is_ascii_digit() || character == '.'
+        })
+        .trim()
+}
+
+fn bounded_search_material_list(value: &str) -> Vec<String> {
+    let trimmed = value.trim().trim_start_matches('[').trim_end_matches(']');
+    let separator = if trimmed.contains(',') { ',' } else { '\n' };
+    let mut items = Vec::new();
+    for candidate in trimmed.split(separator) {
+        push_search_material(&mut items, candidate);
+    }
+    items
+}
+
+fn bounded_metadata_values(value: Option<&Value>) -> Vec<String> {
+    let mut items = Vec::new();
+    match value {
+        Some(Value::Array(values)) => {
+            for value in values {
+                if let Some(text) = value.as_str() {
+                    push_search_material(&mut items, text);
+                }
+            }
+        }
+        Some(Value::String(text)) => {
+            for value in bounded_search_material_list(text) {
+                push_search_material(&mut items, &value);
+            }
+        }
+        _ => {}
+    }
+    items
+}
+
+fn bounded_optional_metadata_string(value: Option<&Value>) -> Option<String> {
+    let text = value.and_then(Value::as_str)?;
+    sanitize_search_material(text)
+}
+
+fn push_search_material(items: &mut Vec<String>, value: &str) {
+    if items.len() >= MAX_SEARCH_MATERIAL_ITEMS {
+        return;
+    }
+    let Some(value) = sanitize_search_material(value) else {
+        return;
+    };
+    if !items.contains(&value) {
+        items.push(value);
+    }
+}
+
+fn sanitize_search_material(value: &str) -> Option<String> {
+    let value = unquote(value.trim());
+    if value.is_empty()
+        || redaction::contains_sensitive_marker(value)
+        || contains_private_path_marker(value)
+    {
+        return None;
+    }
+
+    let safe = redaction::redact_for_display(value)
+        .chars()
+        .take(MAX_SEARCH_MATERIAL_LENGTH)
+        .collect::<String>();
+    let safe = safe.trim();
+    if safe.is_empty() {
+        None
+    } else {
+        Some(safe.to_string())
+    }
+}
+
+fn bounded_display(value: &str, max_bytes: usize) -> String {
+    let redacted = redaction::redact_for_display(value);
+    bounded_bytes(redacted.trim(), max_bytes)
+}
+
+fn bounded_bytes(value: &str, max_bytes: usize) -> String {
+    let mut output = String::new();
+    let mut bytes = 0;
+    for character in value.chars() {
+        let character_bytes = character.len_utf8();
+        if bytes + character_bytes > max_bytes {
+            break;
+        }
+        output.push(character);
+        bytes += character_bytes;
+    }
+    output
+}
+
+fn contains_private_path_marker(value: &str) -> bool {
+    value.contains("/Users/") || value.contains("/Volumes/") || value.contains("\\Users\\")
 }
 
 fn required_string(value: Option<&Value>, message: &str) -> Result<String, AppError> {
@@ -929,9 +1158,18 @@ mod tests {
             r#"---
 name: Browser Skill
 description: Indexes browser metadata without executing scripts.
+keywords: [browser automation, design review]
+domains: [web research]
+tools: [playwright]
+capabilities: [browser control]
 ---
 
 # Browser Skill
+
+## When to Use
+
+- Use when a user needs repeatable browser automation workflows.
+- Use when token=abc123 from /Users/alice/.env should never be indexed.
 "#,
         )
         .expect("fixture should write");
@@ -960,6 +1198,32 @@ description: Indexes browser metadata without executing scripts.
                 && item.name == "Browser Skill"
                 && item.item_type == CatalogItemType::AgentSkill
         }));
+        let item = state
+            .catalog
+            .items
+            .iter()
+            .find(|item| item.source_id == source_id && item.name == "Browser Skill")
+            .expect("indexed skill should be visible");
+        assert!(item
+            .metadata
+            .capabilities
+            .contains(&"browser automation".to_string()));
+        assert!(item
+            .metadata
+            .capabilities
+            .contains(&"web research".to_string()));
+        assert!(item
+            .metadata
+            .capabilities
+            .contains(&"playwright".to_string()));
+        assert!(item
+            .metadata
+            .capabilities
+            .iter()
+            .any(|value| value.contains("repeatable browser automation")));
+        let visible_metadata = format!("{:?}", item.metadata);
+        assert!(!visible_metadata.contains("abc123"));
+        assert!(!visible_metadata.contains("/Users/alice"));
 
         let second_state = sync_source(&conn, sync_request(source_id.clone()))
             .expect("repeated local skill source sync should upsert");
@@ -975,6 +1239,68 @@ description: Indexes browser metadata without executing scripts.
     }
 
     #[test]
+    fn local_skill_directory_expands_home_shorthand() {
+        let expanded = expand_local_path("~/.codex/skills");
+
+        assert!(expanded.is_absolute());
+        assert!(expanded.ends_with(".codex/skills"));
+    }
+
+    #[test]
+    fn local_skill_directory_bounds_long_summary() {
+        let path = storage::test_database_path("adapter-local-skill-long-summary");
+        let conn = storage::open_database(&path).expect("test database should open");
+        let root = std::env::temp_dir().join(format!(
+            "mcp-skill-long-summary-fixture-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("system time should work")
+                .as_nanos()
+        ));
+        let skill_dir = root.join("long-summary-skill");
+        fs::create_dir_all(&skill_dir).expect("fixture should create");
+        fs::write(
+            skill_dir.join("SKILL.md"),
+            format!(
+                r#"---
+name: Long Summary Skill
+description: {}
+---
+
+# Long Summary Skill
+"#,
+                "A".repeat(700)
+            ),
+        )
+        .expect("fixture should write");
+
+        let sources = sources::create_source(
+            &conn,
+            sources::SourceCreateRequest {
+                label: "Long Summary Skills".to_string(),
+                kind: SourceKind::LocalSkillDirectory,
+                enabled: true,
+                network_allowed: false,
+                location: Some(root.to_string_lossy().to_string()),
+            },
+        )
+        .expect("source should create");
+
+        let state = sync_source(&conn, sync_request(sources.sources[0].id.clone()))
+            .expect("long summary skill source should sync");
+        let item = state
+            .catalog
+            .items
+            .iter()
+            .find(|item| item.name == "Long Summary Skill")
+            .expect("long summary skill should index");
+
+        assert!(item.summary.len() <= MAX_CATALOG_SUMMARY_LENGTH);
+
+        fs::remove_dir_all(root).expect("fixture should clean up");
+    }
+
+    #[test]
     fn custom_json_catalog_parser_converts_bounded_items() {
         let items = parse_custom_json_catalog(
             "custom-source",
@@ -984,7 +1310,14 @@ description: Indexes browser metadata without executing scripts.
                   "id": "filesystem",
                   "name": "Filesystem MCP",
                   "type": "mcpServer",
-                  "summary": "Cached MCP server metadata."
+                  "summary": "Cached MCP server metadata.",
+                  "keywords": ["filesystem search", "token=abc123"],
+                  "capabilities": ["read metadata"],
+                  "domains": "local files, developer tools",
+                  "tools": ["sqlite", "shell"],
+                  "installCount": 42,
+                  "sourceReputation": "curated",
+                  "auditStatus": "passed"
                 }
               ]
             }"#,
@@ -994,6 +1327,14 @@ description: Indexes browser metadata without executing scripts.
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].id, "custom-source-filesystem");
         assert_eq!(items[0].item_type, CatalogItemType::McpServer);
+        assert_eq!(items[0].metadata["keywords"][0], "filesystem search");
+        assert_eq!(items[0].metadata["keywords"].as_array().unwrap().len(), 1);
+        assert_eq!(items[0].metadata["domains"][0], "local files");
+        assert_eq!(items[0].metadata["domains"][1], "developer tools");
+        assert_eq!(items[0].metadata["tools"][0], "sqlite");
+        assert_eq!(items[0].metadata["installCount"], 42);
+        assert_eq!(items[0].metadata["sourceReputation"], "curated");
+        assert_eq!(items[0].metadata["auditStatus"], "passed");
     }
 
     #[test]
@@ -1119,6 +1460,7 @@ description: Indexes browser metadata without executing scripts.
         settings::update_settings(
             conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: Some(true),
                 manual_sync_only: None,
                 ai_explain_enabled: None,
@@ -1133,6 +1475,7 @@ description: Indexes browser metadata without executing scripts.
         settings::update_settings(
             conn,
             settings::SettingsUpdateRequest {
+                locale: None,
                 network_enabled: None,
                 manual_sync_only: None,
                 ai_explain_enabled: None,
@@ -1225,6 +1568,28 @@ description: Indexes browser metadata without executing scripts.
               "license": {{
                 "name": "MIT License"
               }}
+            }}"#
+        )
+    }
+
+    fn open_skills_body(skill_name: &str) -> String {
+        format!(
+            r#"{{
+              "skills": [
+                {{
+                  "name": "{skill_name}",
+                  "description": "Automates browser research workflows.",
+                  "keywords": ["browser automation", "token=abc123"],
+                  "capabilities": ["playwright", "page inspection"],
+                  "domains": ["web research", "/Users/alice/private"],
+                  "tools": ["browser"],
+                  "installCount": 120,
+                  "sourceReputation": "curated",
+                  "auditStatus": "passed",
+                  "sourceUrl": "https://github.com/example/{skill_name}",
+                  "packageName": "@skills/{skill_name}"
+                }}
+              ]
             }}"#
         )
     }
@@ -1600,5 +1965,131 @@ description: Indexes browser metadata without executing scripts.
         assert!(state.summary.message.contains("Cache age"));
         assert_eq!(state.summary.items_indexed, 1);
         assert_eq!(failing_transport.requests.borrow().len(), 1);
+    }
+
+    #[test]
+    fn open_skills_sync_indexes_fake_transport() {
+        let path = storage::test_database_path("adapter-open-skills");
+        let conn = storage::open_database(&path).expect("test database should open");
+        enable_network_settings(&conn);
+        let source_id = create_network_source(
+            &conn,
+            SourceKind::OpenSkillsCatalog,
+            "https://skills.example.test/catalog.json",
+            true,
+        );
+        let body = open_skills_body("browser-automation");
+        let transport = FakeTransport::new(vec![Ok(network_response(200, &body))]);
+
+        let state = sync_source_with_transport(&conn, sync_request(source_id.clone()), &transport)
+            .expect("open skills should sync from fake transport");
+
+        assert!(!state.summary.stale);
+        assert!(state.summary.message.contains("remote Open Skills"));
+        assert_eq!(state.summary.items_indexed, 1);
+        assert_eq!(
+            transport.requests.borrow()[0].url,
+            "https://skills.example.test/catalog.json"
+        );
+        let item = state
+            .catalog
+            .items
+            .iter()
+            .find(|item| item.source_id == source_id && item.name == "browser-automation")
+            .expect("indexed open skill should be visible");
+        assert_eq!(item.item_type, CatalogItemType::AgentSkill);
+        assert!(item
+            .metadata
+            .capabilities
+            .contains(&"browser automation".to_string()));
+        assert!(item
+            .metadata
+            .capabilities
+            .contains(&"playwright".to_string()));
+        let visible_metadata = format!("{:?}", item.metadata);
+        assert!(!visible_metadata.contains("abc123"));
+        assert!(!visible_metadata.contains("/Users/alice"));
+    }
+
+    #[test]
+    fn open_skills_sync_uses_stale_cache_on_fetch_error() {
+        let path = storage::test_database_path("adapter-open-skills-stale");
+        let conn = storage::open_database(&path).expect("test database should open");
+        enable_network_settings(&conn);
+        set_cache_ttl_minutes(&conn, 5);
+        let source_id = create_network_source(
+            &conn,
+            SourceKind::OpenSkillsCatalog,
+            "https://skills.example.test/catalog.json",
+            true,
+        );
+        let body = open_skills_body("browser-automation");
+        let first_transport = FakeTransport::new(vec![Ok(network_response(200, &body))]);
+        sync_source_with_transport(&conn, sync_request(source_id.clone()), &first_transport)
+            .expect("first open skills sync should cache");
+
+        expire_source_sync_cache(&conn, &source_id);
+        let failing_transport = FakeTransport::new(vec![Err(AppError::network(
+            "Open Skills catalog timed out.",
+        ))]);
+        let state =
+            sync_source_with_transport(&conn, sync_request(source_id.clone()), &failing_transport)
+                .expect("stale open skills cache should satisfy failed fetch");
+
+        assert!(state.summary.stale);
+        assert!(state.summary.message.contains("stale Open Skills cache"));
+        assert!(state.summary.message.contains("Cache age"));
+        assert_eq!(state.summary.items_indexed, 1);
+        assert_eq!(failing_transport.requests.borrow().len(), 1);
+    }
+
+    #[test]
+    fn open_skills_sync_fails_closed_when_authentication_is_required() {
+        let path = storage::test_database_path("adapter-open-skills-auth-required");
+        let conn = storage::open_database(&path).expect("test database should open");
+        enable_network_settings(&conn);
+        let source_id = create_network_source(
+            &conn,
+            SourceKind::OpenSkillsCatalog,
+            "https://skills.example.test/catalog.json",
+            true,
+        );
+        let transport = FakeTransport::new(vec![Ok(network_response(
+            200,
+            r#"{"requiresAuth":true,"skills":[]}"#,
+        ))]);
+
+        let err = sync_source_with_transport(&conn, sync_request(source_id.clone()), &transport)
+            .expect_err("authenticated open skills catalog should fail closed");
+
+        assert_eq!(err.code, "VALIDATION_ERROR");
+        assert!(err.message.contains("authentication"));
+        assert!(load_source_sync_cache(&conn, &source_id)
+            .expect("cache lookup should succeed")
+            .is_none());
+    }
+
+    #[test]
+    fn open_skills_sync_rejects_loopback_url_before_transport() {
+        let path = storage::test_database_path("adapter-open-skills-loopback");
+        let conn = storage::open_database(&path).expect("test database should open");
+        enable_network_settings(&conn);
+        let source_id = create_network_source(
+            &conn,
+            SourceKind::OpenSkillsCatalog,
+            "https://127.0.0.1/catalog.json",
+            true,
+        );
+        let transport = FakeTransport::new(vec![Ok(network_response(
+            200,
+            &open_skills_body("browser-automation"),
+        ))]);
+
+        let err = sync_source_with_transport(&conn, sync_request(source_id), &transport)
+            .expect_err("loopback open skills source should fail network validation");
+
+        assert_eq!(err.code, "VALIDATION_ERROR");
+        assert!(err.message.contains("network boundary"));
+        assert!(transport.requests.borrow().is_empty());
     }
 }

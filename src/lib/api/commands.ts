@@ -16,6 +16,7 @@ import type {
   AiRiskLevel,
   CatalogGetRequest,
   CatalogGetState,
+  CatalogItemRecord,
   CatalogSearchRequest,
   CatalogState,
   DashboardSummary,
@@ -60,6 +61,7 @@ const commandGroups = [
 const MAX_PREVIEW_BATCH_CONCURRENCY = 5;
 const DEFAULT_PREVIEW_HISTORY_LIMIT = 10;
 const MAX_PREVIEW_HISTORY_LIMIT = 25;
+const DEFAULT_PREVIEW_CATALOG_SEARCH_LIMIT = 250;
 
 let browserPreviewSettings: SettingsState = defaultBrowserPreviewSettings();
 let browserPreviewSources: SourcesState = defaultBrowserPreviewSources([]);
@@ -393,14 +395,30 @@ export async function catalogSearch(
     if (request.sourceId && item.sourceId !== request.sourceId) return false;
     return (
       query.length === 0 ||
-      `${item.name} ${item.summary} ${item.sourceLabel}`.toLowerCase().includes(query)
+      previewSearchHaystack(item).includes(query)
     );
   });
+  const rankedItems = query
+    ? items
+        .map((item) => ({
+          ...item,
+          searchRank: previewCatalogSearchRank(item, query)
+        }))
+        .sort((left, right) => {
+          return (
+            (right.searchRank?.score ?? 0) - (left.searchRank?.score ?? 0) ||
+            left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+            left.id.localeCompare(right.id)
+          );
+        })
+    : items.map((item) => ({ ...item, searchRank: undefined }));
 
   return {
     ok: true,
     sideEffect: 'readOnlyMock',
-    data: defaultBrowserPreviewCatalog(items.slice(0, request.limit ?? 50))
+    data: defaultBrowserPreviewCatalog(
+      rankedItems.slice(0, request.limit ?? DEFAULT_PREVIEW_CATALOG_SEARCH_LIMIT)
+    )
   };
 }
 
@@ -1045,6 +1063,7 @@ function defaultBrowserPreviewSettings(): SettingsState {
     requirementIds: ['REQ-002'],
     workstreamIds: ['WS-02'],
     settings: {
+      locale: 'zh-CN',
       networkEnabled: false,
       manualSyncOnly: true,
       aiExplainEnabled: false,
@@ -1060,7 +1079,7 @@ function defaultBrowserPreviewSettings(): SettingsState {
     storage: {
       health: 'ok',
       databaseFileName: 'mcp-skills-browser.sqlite3',
-      schemaVersion: 1,
+      schemaVersion: 2,
       settingsInitialized: true,
       message: 'Browser preview uses an in-memory settings fallback.'
     }
@@ -1214,6 +1233,50 @@ function defaultBrowserCatalogItems(): CatalogState['items'] {
       updatedAt: now
     }
   ];
+}
+
+function previewSearchHaystack(item: CatalogItemRecord): string {
+  return [
+    item.name,
+    item.summary,
+    item.sourceLabel,
+    item.metadata.keys.join(' '),
+    item.metadata.capabilities.join(' ')
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
+function previewCatalogSearchRank(item: CatalogItemRecord, query: string): CatalogItemRecord['searchRank'] {
+  const matchedFields: string[] = [];
+  let score = 0;
+
+  if (item.name.toLowerCase().includes(query)) {
+    matchedFields.push('name');
+    score += 80;
+  }
+  if (item.summary.toLowerCase().includes(query)) {
+    matchedFields.push('summary');
+    score += 40;
+  }
+  if (item.sourceLabel.toLowerCase().includes(query)) {
+    matchedFields.push('source');
+    score += 20;
+  }
+  if (item.metadata.capabilities.some((capability) => capability.toLowerCase().includes(query))) {
+    matchedFields.push('capabilities');
+    score += 60;
+  }
+  if (item.metadata.keys.some((key) => key.toLowerCase().includes(query))) {
+    matchedFields.push('metadata');
+    score += 15;
+  }
+
+  return {
+    score,
+    matchedFields,
+    rankReason: matchedFields.length > 0 ? `Matched ${matchedFields[0]}` : 'Matched cached catalog'
+  };
 }
 
 function defaultBrowserPreviewFavorites(favorites: FavoritesState['favorites']): FavoritesState {

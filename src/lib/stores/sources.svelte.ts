@@ -50,7 +50,9 @@ type CatalogSearchDraft = {
   sortBy: CatalogSortKey;
 };
 
-export type CatalogSortKey = 'name' | 'source' | 'type' | 'updatedAt';
+export type CatalogSortKey = 'relevance' | 'name' | 'source' | 'type' | 'updatedAt';
+
+const CATALOG_SEARCH_LIMIT = 250;
 
 type SourcesStoreState = {
   state?: SourcesState;
@@ -153,7 +155,7 @@ export async function searchCatalog(): Promise<void> {
       query: sourcesStore.searchDraft.query.trim() || undefined,
       itemType: sourcesStore.searchDraft.itemType || undefined,
       sourceId: sourcesStore.searchDraft.sourceId || undefined,
-      limit: 50
+      limit: CATALOG_SEARCH_LIMIT
     };
     const response = await catalogSearch(request);
     sourcesStore.catalog = response.data;
@@ -172,7 +174,17 @@ export async function loadCatalogDetail(itemId: string): Promise<void> {
 
   try {
     const response = await catalogGet({ itemId });
+    const catalogItem = sourcesStore.catalog?.items.find((item) => item.id === response.data.item.id);
     sourcesStore.detail = response.data;
+    if (catalogItem?.searchRank) {
+      sourcesStore.detail = {
+        ...response.data,
+        item: {
+          ...response.data.item,
+          searchRank: catalogItem.searchRank
+        }
+      };
+    }
     sourcesStore.aiMaterial = undefined;
     sourcesStore.aiExplanation = undefined;
     sourcesStore.aiExplainRun = undefined;
@@ -363,30 +375,6 @@ export function catalogViewItems(): CatalogItemRecord[] {
     .sort(compareCatalogItems);
 }
 
-export function sourceKindLabel(kind: SourceKind): string {
-  switch (kind) {
-    case 'officialRegistry':
-      return 'Official registry';
-    case 'gitHubRepository':
-      return 'GitHub repository';
-    case 'localSkillDirectory':
-      return 'Local skill directory';
-    case 'customJsonCatalog':
-      return 'Custom JSON catalog';
-  }
-}
-
-export function catalogItemTypeLabel(itemType: '' | CatalogItemType): string {
-  switch (itemType) {
-    case '':
-      return 'All types';
-    case 'mcpServer':
-      return 'MCP server';
-    case 'agentSkill':
-      return 'Agent skill';
-  }
-}
-
 export function sourceAllowsNetwork(kind: SourceKind): boolean {
   return kind !== 'localSkillDirectory';
 }
@@ -399,6 +387,17 @@ function reconcileDetailWithCatalog(): void {
   if (!sourcesStore.catalog.items.some((item) => item.id === sourcesStore.detail?.item.id)) {
     sourcesStore.detail = undefined;
     sourcesStore.aiMaterial = undefined;
+  } else {
+    const current = sourcesStore.catalog.items.find((item) => item.id === sourcesStore.detail?.item.id);
+    if (current) {
+      sourcesStore.detail = {
+        ...sourcesStore.detail,
+        item: {
+          ...sourcesStore.detail.item,
+          searchRank: current.searchRank
+        }
+      };
+    }
   }
 
   if (
@@ -456,7 +455,7 @@ function defaultSearchDraft(): CatalogSearchDraft {
     sourceKind: '',
     favoriteFilter: '',
     metadataKey: '',
-    sortBy: 'name'
+    sortBy: 'relevance'
   };
 }
 
@@ -468,6 +467,15 @@ function compareCatalogItems(left: CatalogItemRecord, right: CatalogItemRecord):
   const stableFallback = left.id.localeCompare(right.id);
 
   switch (sourcesStore.searchDraft.sortBy) {
+    case 'relevance': {
+      const leftScore = left.searchRank?.score ?? 0;
+      const rightScore = right.searchRank?.score ?? 0;
+      return (
+        rightScore - leftScore ||
+        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        stableFallback
+      );
+    }
     case 'source':
       return (
         left.sourceLabel.localeCompare(right.sourceLabel, undefined, { sensitivity: 'base' }) ||
