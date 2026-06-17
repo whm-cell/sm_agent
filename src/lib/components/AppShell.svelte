@@ -163,6 +163,12 @@
     letter-spacing: 0;
   }
 
+  :global(html),
+  :global(body) {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
   :global(body) {
     min-width: 0;
     min-height: 100vh;
@@ -245,6 +251,8 @@
   }
 
   .content {
+    width: 100%;
+    max-width: 100%;
     min-height: 0;
     overflow: auto;
     padding: 20px;
@@ -261,6 +269,7 @@
   .command-groups,
   .panel,
   .error-panel {
+    min-width: 0;
     border: 1px solid var(--color-border);
     border-radius: 8px;
     background: var(--color-surface);
@@ -279,7 +288,12 @@
   }
 
   .summary-grid strong {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
     overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
     color: var(--color-text);
     font-size: 15px;
   }
@@ -312,6 +326,11 @@
     padding-left: 18px;
     color: var(--color-muted);
     font-size: 13px;
+  }
+
+  li {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .workspace-grid {
@@ -389,6 +408,7 @@
 
     .toolbar {
       flex-wrap: wrap;
+      width: 100%;
     }
 
     .content {

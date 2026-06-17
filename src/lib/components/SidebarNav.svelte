@@ -122,6 +122,8 @@
   }
 
   button span {
+    display: block;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -153,9 +155,18 @@
     }
   }
 
-  @media (max-width: 460px) {
+  @media (max-width: 640px) {
     nav {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    button span {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.2;
     }
   }
 </style>

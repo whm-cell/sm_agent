@@ -1,8 +1,8 @@
 # AI 文档入口索引
 
 更新时间：2026-06-17
-当前阶段：STAGE-05 AI Explain, Security, and Roadmap Closure
-当前判断：`REQ-001..005 / WS-01..05` 已完成；`REQ-006 / WS-06` 已完成 AI material/local persistence、Z.ai provider key source、MVP checklist skeleton、fake provider gate、真实 provider adapter skeleton、provider UX/offline gate polish、live smoke harness、真实 Z.ai live explain success smoke 和 rate-limit/offline fail-closed validation。下一步是 release smoke 和 roadmap closure。
+当前阶段：STAGE-06 Packaging and Beta Distribution
+当前判断：`REQ-001..006 / WS-01..06 / STAGE-00..05` 已完成；STAGE-06 post-MVP packaging 已生成本地 unsigned beta artifact、manifest 和 checksum。下一步应选择 signing/notarization + beta install smoke，或转入安全工具链加固；自动更新和外部上传仍未纳入。
 
 ## 入口说明
 
@@ -14,24 +14,24 @@
 
 1. [项目规则 AGENTS.md](../../AGENTS.md)
 2. [当前工作上下文](./working-context.md)
-3. [Stage-05 Status](./status/stage-05-ai-explain-security-roadmap.md)
+3. [Stage-06 Status](./status/stage-06-packaging-beta-distribution.md)
 
 ## 按需入口
 
 - Requirements / scope：[需求入口](../requirements/index.md)、[Traceability Matrix](../requirements/traceability-matrix.md)、[项目计划](./plan.md)。
 - Source truth：[REQDOC-001 MCP Skills Browser PRD](../requirements/source/REQDOC-001-mcp-skills-browser-prd.md)、原始 PRD `01原始需求文档/01-prd.md`、阶段拆分 `02阶段拆分/*.md`。
 - Reference evidence：[REQDOC-002 brew-browser Reference Evidence](../requirements/source/REQDOC-002-brew-browser-reference.md)。
-- Product standards：[Backend API Contract](./standards/mcp-browser-backend-api-contract.md)、[Frontend System](./standards/mcp-browser-frontend-system.md)、[Network Boundary](./security/mcp-browser-network-boundary.md)、[Verification Matrix](./standards/mcp-browser-verification-matrix.md)、[MVP Acceptance Checklist](./status/mvp-acceptance-checklist.md)。
+- Product standards：[Backend API Contract](./standards/mcp-browser-backend-api-contract.md)、[Frontend System](./standards/mcp-browser-frontend-system.md)、[Network Boundary](./security/mcp-browser-network-boundary.md)、[Verification Matrix](./standards/mcp-browser-verification-matrix.md)、[MVP Acceptance Checklist](./status/mvp-acceptance-checklist.md)、[MVP Roadmap Closure](./status/mvp-roadmap-closure.md)、[Stage-06 Packaging Status](./status/stage-06-packaging-beta-distribution.md)。
 - Resume：[Active Handoffs](./handoffs/active)、[Status](./status)、[ADR](./adr)、[Changelog](./changelog)。
 - Harness guides：[Harness 可迁移清单](./harness-portability-guide.md)、[新项目 AGENTS 改写指南](./new-project-agents-rewrite-guide.md)、[传统项目接入 Harness 的标准起手式](./traditional-project-harness-kickoff.md)。
 
 ## 当前锚点
 
-- 当前 status：[Stage-05 Status](./status/stage-05-ai-explain-security-roadmap.md)
+- 当前 status：[Stage-06 Status](./status/stage-06-packaging-beta-distribution.md)
 - 当前 checklist：[MVP Acceptance Checklist](./status/mvp-acceptance-checklist.md)
-- 当前 handoff：[Stage-05 Handoff](./handoffs/active/stage-05-ai-explain-security-roadmap.md)
-- 最近 changelog：[2026-06-17 Stage-05 Live Provider Smoke Harness](./changelog/2026-06-17-stage-05-live-provider-smoke-harness.md)、[2026-06-17 Stage-05 Provider UX Gate](./changelog/2026-06-17-stage-05-provider-ux-gate.md)、[2026-06-17 Stage-05 Real Provider Adapter](./changelog/2026-06-17-stage-05-real-provider-adapter.md)
-- 当前需求绑定：`REQ-006` / `WS-06`
+- 当前 handoff：[Stage-06 Handoff](./handoffs/active/stage-06-packaging-beta-distribution.md)
+- 最近 changelog：[2026-06-17 Stage-06 Packaging and Beta Distribution](./changelog/2026-06-17-stage-06-packaging-beta-distribution.md)、[2026-06-17 Stage-05 Release Closure](./changelog/2026-06-17-stage-05-release-closure.md)、[2026-06-17 Stage-05 Live Provider Smoke Harness](./changelog/2026-06-17-stage-05-live-provider-smoke-harness.md)
+- 当前需求绑定：`未绑定`（post-MVP packaging/beta distribution）
 - 当前 ADR：[ADR-001](./adr/ADR-001-brew-browser-style-local-first-desktop-architecture.md)、[ADR-002](./adr/ADR-002-backend-owned-sqlite-storage-boundary.md)、[ADR-003](./adr/ADR-003-reference-only-secret-storage-boundary.md)、[ADR-004](./adr/ADR-004-rdiag-style-ai-provider-profiles-and-local-credentials.md)
 
 ## 按需 Skills

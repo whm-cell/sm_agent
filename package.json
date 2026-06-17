@@ -8,6 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "release:smoke": "python3 scripts/stage05_release_smoke.py",
+    "beta:package": "python3 scripts/package_beta_distribution.py",
     "tauri": "tauri"
   },
   "dependencies": {

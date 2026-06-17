@@ -4,7 +4,7 @@
 需求编号：REQ-006
 来源文档：REQDOC-001
 需求标题：AI 解释、安全边界和路线图收口
-状态：进行中
+状态：已完成
 
 ## 背景
 
@@ -73,7 +73,8 @@ PRD 要求完成 MVP 中最容易产生安全边界问题的能力：AI 解释�
 - 已完成 live smoke harness：默认 ignored 的 Z.ai live smoke test 需要显式 `MCP_SKILLS_BROWSER_RUN_ZAI_LIVE_SMOKE=1`、本机 `ZAI_API_KEY` 和外网；新增 provider error fail-closed fixture，覆盖 provider 错误时 `explanations` 不落库且 key/raw body 不泄漏。2026-06-17 显式 live explain success smoke 通过，request 使用 JSON object mode、`thinking.type=disabled` 和 bounded token budget，safe mapper 支持 fixed fields、常见 alias 和嵌套 wrapper。
 - 已完成 rate-limit/offline fail-closed validation：provider 429/auth/timeout/5xx/status error 使用脱敏 user-facing message，429 明确 rate-limit remediation；transport/offline failure 不写 `explanations`，不泄漏 key 或 raw provider body。
 - 已完成最小风险展示：Discover detail 显示 safe preview 和最近 explanation，Dashboard 汇总 saved explanation risk counts。
-- 尚未完成 MVP release-candidate smoke 和路线图收口。
+- 已完成 MVP release-candidate smoke：`pnpm release:smoke` 通过，覆盖默认本地/offline-safe 产品验证、Tauri debug build smoke、治理检查和 secret scan；CDP browser responsive smoke 在 1280px 与 390px 视口通过。
+- 已完成路线图收口：MVP 已交付能力和 post-MVP 暂停项记录在 `docs/ai/status/mvp-roadmap-closure.md`。
 
 ## 关联工作流
 

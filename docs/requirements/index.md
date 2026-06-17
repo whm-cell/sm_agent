@@ -1,7 +1,7 @@
 # 需求文档入口索引
 
 更新时间：2026-06-16
-当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001..005 / WS-01..05 / STAGE-00..04` 已完成，`REQ-006 / WS-06 / STAGE-05` 已启动。
+当前状态：已导入 MCP Skills Browser PRD 与 brew-browser 参考证据，首批 `REQ-001..006` / `WS-01..06` 已建立；`REQ-001..006 / WS-01..06 / STAGE-00..05` 已完成。
 
 ## 目的
 

@@ -1,6 +1,6 @@
 # 项目计划
 
-更新时间：2026-06-16
+更新时间：2026-06-17
 文档定位：阶段规划与范围控制视图
 
 ## 使用边界
@@ -34,6 +34,11 @@
 - 团队云同步、账号系统、应用商店式评论或付费市场
 - 默认执行 MCP tools 或自动运行 skill scripts
 - macOS 26 SwiftUI 原生版本
+
+### Post-MVP 已选择方向
+
+- Packaging and beta distribution：先建立本地 unsigned beta artifact、manifest、checksum、release notes 和 install notes。
+- 仍不包含 signing/notarization、auto-update、external release upload、自动客户端配置写入或默认 MCP/provider execution。
 
 ## 业务线索与模块划分
 
@@ -79,10 +84,15 @@
 - 目标：实现异步 job、测活、版本检测、取消和历史。
 - 验收：MCP server 和 Skill 能显示健康状态，批量任务可取消，structured job events 写入 Activity。
 
-### STAGE-05：AI Explain, Security, and Roadmap Closure（当前阶段）
+### STAGE-05：AI Explain, Security, and Roadmap Closure（已完成）
 
 - 目标：实现结构化 AI 解释、风险扫描、隐私设置和 MVP 收口。
 - 验收：解释不泄露本地 token/env，失败可理解，风险摘要可见，network/offline/privacy controls 纳入 MVP 总体验收。
+
+### STAGE-06：Packaging and Beta Distribution（post-MVP）
+
+- 目标：建立本地 beta 分发包流程，复用 release-candidate smoke 并生成可审计 artifact。
+- 验收：`pnpm beta:package` 生成 unsigned macOS `.app` tarball、manifest、release notes、install notes 和 checksum；签名、公证、自动更新和外部上传保持后续决策。
 
 ## 技术与架构决策
 
@@ -97,7 +107,7 @@
 - PRD 引用了外部产品和标准；这些内容只作为 requirement evidence，不自动变成已验证架构事实。
 - `REQDOC-002` 中的 `brew-browser` 参考同样只作为 evidence/data，不自动变成 accepted implementation fact。
 - AI explain、health check、source adapter 和安全扫描都可能处理不可信外部内容，必须先建立脱敏与不执行边界。
-- 不铺开多个 workstream 并行实现；当前主线聚焦 `WS-06 / STAGE-05` AI explain 安全底座、风险摘要和 MVP 收口，安装/配置自动化仍不纳入 MVP。
+- MVP 主线 `REQ-001..006 / WS-01..06 / STAGE-00..05` 已收口；用户已选择进入 post-MVP packaging/beta distribution。安装/配置自动化仍不纳入当前阶段。
 
 ## 文档治理约定
 
