@@ -1,6 +1,6 @@
 # Check Registry
 
-更新时间：YYYY-MM-DD
+更新时间：2026-06-18
 状态：starter 机制层
 
 ## 作用
@@ -25,6 +25,9 @@
 | `check_branch_hygiene.py` | `blocking` | PR summary runs `--strict --current-pr`; main push summary runs `--strict`; manual cleanup commands remain explicit | active PR 预算、failed open PR、stale branch 持续稳定后再考虑调整阈值 |
 | `check_requirements_shape.py` | `blocking-candidate` | manual / follow-up summary | PRD 导入、raw evidence / source quarantine、`pending` source boundary 和 external-web / third-party / unknown 样本证明误报可控后升级；`source-evidence/raw-prd-evidence` 不作为 canonical REQDOC |
 | `check_change_triggered_followups.py` | `advisory` | PR / main push summary | 不直接升级；只驱动其他 checks |
+| `check_mock_data_boundary.py` | `review-required` | manual / harness maintenance | 先观察本项目 browser preview、fixture、scenario factory 的误报；有真实迁移路径和两次样本后再考虑 blocking-candidate |
+| `check_data_activation.py` | `review-required` | manual / harness maintenance | 只有真实 adapter / API 证据、scenario manifest 和 smoke->shadow-real 退场路径稳定后才升级 |
+| `check_reuse_retirement.py` | `review-required` | manual / harness maintenance | 至少两次真实新增/退场样本证明候选有用且 reviewer 成本可控后再考虑 blocking-candidate |
 | `check_agent_eval_dataset.py` | `advisory` | manual / starter validation | starter eval dataset 积累真实样本后再评估升级 |
 | `run_agent_eval_dataset.py` | `advisory` | manual / dry-run validation | 只运行 repo-local declared checks；真实模型质量结论需要单独样本 |
 | `check_agent_trace_schema.py` | `blocking-candidate` | manual / starter validation | trace schema 和 sample 扩大到真实 runtime batch 后再考虑升级 |

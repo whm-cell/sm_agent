@@ -84,6 +84,15 @@ class ChangeTriggeredFollowupsTest(unittest.TestCase):
         self.assertIn("github-guardrails", names)
         self.assertIn("harness-code-shape", names)
 
+    def test_python_runtime_change_triggers_runtime_resolution_checks(self) -> None:
+        followups = check_change_triggered_followups.build_followups(("scripts/python_runtime_selector.py",))
+        names = {item.name for item in followups}
+        runtime = next(item for item in followups if item.name == "python-runtime-hooks")
+
+        self.assertIn("python-runtime-hooks", names)
+        self.assertIn("tests/test_python_resolution.py", "\n".join(runtime.commands))
+        self.assertIn("bootstrap_harness.py --help", "\n".join(runtime.commands))
+
     def test_agent_trace_standard_change_triggers_trace_check(self) -> None:
         names = self.followup_names("docs/ai/standards/agent-trace-schema.md")
 
@@ -101,6 +110,31 @@ class ChangeTriggeredFollowupsTest(unittest.TestCase):
 
         self.assertIn("governance-surface", names)
         self.assertIn("tool-contract-registry", names)
+
+    def test_mock_data_change_triggers_mock_boundary_review(self) -> None:
+        followups = check_change_triggered_followups.build_followups(("src/lib/api/commands.ts",))
+        names = {item.name for item in followups}
+        mock_boundary = next(item for item in followups if item.name == "mock-data-boundary")
+
+        self.assertIn("mock-data-boundary", names)
+        self.assertIn("scripts/check_mock_data_boundary.py", "\n".join(mock_boundary.commands))
+        self.assertEqual(mock_boundary.level, "review-required")
+
+    def test_code_change_triggers_reuse_retirement_review(self) -> None:
+        followups = check_change_triggered_followups.build_followups(("scripts/new_checker.py",))
+        names = {item.name for item in followups}
+        reuse = next(item for item in followups if item.name == "reuse-retirement-boundary")
+
+        self.assertIn("reuse-retirement-boundary", names)
+        self.assertIn("scripts/check_reuse_retirement.py", "\n".join(reuse.commands))
+        self.assertEqual(reuse.level, "review-required")
+
+    def test_reuse_retirement_checker_change_triggers_contract(self) -> None:
+        names = self.followup_names("scripts/check_reuse_retirement.py")
+
+        self.assertIn("reuse-retirement-boundary", names)
+        self.assertIn("tool-contract-registry", names)
+        self.assertIn("harness-code-shape", names)
 
     def test_starter_change_triggers_starter_sync(self) -> None:
         names = self.followup_names("new_pro_standard/AGENTS.md")

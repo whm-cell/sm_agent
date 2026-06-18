@@ -22,6 +22,7 @@ from bootstrap_scaffold_files import (
     write_scaffold_files,
 )
 from hook_config_lib import render_hooks_config as render_platform_hooks_config
+from python_runtime_selector import parent_env_python_commands, pyenv_python_commands
 
 
 __all__ = [
@@ -267,9 +268,7 @@ def install_optional_requirements(
             f"Re-run `{venv_python} -m pip install -r {DEFAULT_REQUIREMENTS_PATH}` later if needed."
         )
         if strict_dependency_install:
-            raise SystemExit(
-                f"ERROR: {message[6:]}"
-            ) from exc
+            raise SystemExit(f"ERROR: {message[6:]}") from exc
         print(message)
 
 
@@ -298,6 +297,10 @@ def resolve_bootstrap_python(explicit_python: str | None) -> list[str]:
     env_python = os.environ.get("CODEX_HARNESS_PYTHON", "").strip()
     if env_python:
         command = [env_python]
+        if is_runnable_python(command):
+            return command
+
+    for command in [*parent_env_python_commands(ROOT), *pyenv_python_commands(ROOT)]:
         if is_runnable_python(command):
             return command
 

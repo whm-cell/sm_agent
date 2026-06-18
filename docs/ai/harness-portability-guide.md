@@ -1,6 +1,6 @@
 # Harness 可迁移清单
 
-更新时间：YYYY-MM-DD
+更新时间：2026-06-18
 适用范围：将当前 Codex-first harness 迁移到一个全新的项目仓库
 
 ## 核心原则
@@ -27,6 +27,10 @@
 - `.agents/skills/repo-governed-coding/`（可选行为护栏；只保留机制，不写当前项目真相）
 - `.agents/skills/harness-maintenance/`（可选 harness 维护能力；下沉 runtime / hook / compression / verification / GitHub / code-shape 细则）
 - `docs/ai/check-registry.md`（check 等级机制层；新项目应替换状态和升级结论）
+- `docs/ai/harness-freeze-policy.md`（后期产品任务默认冻结 harness 的机制层；新项目应替换产品边界示例）
+- `docs/ai/verification-minimums.md`（按改动面选择最小验证集的机制层；新项目应替换业务技术栈条目）
+- `docs/ai/standards/mock-data-boundary.md`（mock / fixture / data activation 边界机制层；新项目必须调整扫描根和 adapter 语义）
+- `docs/ai/standards/reuse-retirement-boundary.md`（复用与旧路径退场机制层；只提供 review-required 候选信号）
 - `docs/ai/security/supply-chain-provenance-plan.md`（供应链证据机制层；不代表新项目已启用远端安全功能）
 - `.agents/skills/requirements-traceability-maintenance/`（可选 requirements 维护能力；下沉 PRD / REQDOC / REQ / WS / traceability / 技术假设细则）
 - `.agents/skills/progressive-feature-development/`（可选非平凡功能方案 gate；只保留机制，不写当前项目真相）
@@ -39,6 +43,14 @@
 - `scripts/check_archive_candidates.py`
 - `scripts/check_context_budget.py`
 - `scripts/check_change_triggered_followups.py`
+- `scripts/check_mock_data_boundary.py`
+- `scripts/check_data_activation.py`
+- `scripts/check_reuse_retirement.py`
+- `scripts/mock_data_boundary_lib.py`
+- `scripts/mock_data_fixture_checks.py`
+- `scripts/mock_data_manifest.py`
+- `scripts/reuse_retirement_core.py`
+- `scripts/python_runtime_selector.py`
 - `scripts/check_repo_skills.py`
 - `scripts/check_requirements_shape.py`
 - `scripts/check_skill_usage_samples.py`
@@ -89,6 +101,7 @@
 
 - `AGENTS.md` 中的项目目标、文档职责和默认 workflow 偏好
 - `.codex/harness.toml` 中的 `required_ai_docs`、`required_requirements_docs`、`context_surface` 与 `context_budget` 预算阈值
+- `.codex/harness.toml` 中的 `mock_data_boundary`、`data_activation` 与 `reuse_retirement` 扫描根、fixture 路径、adapter 路径和 retirement marker；不要照搬当前项目目录结构
 - `.githooks/pre-commit` 与 `.codex/hooks/*` 依赖的 Python 入口；默认会优先使用 repo-local `.codex/.venv/bin/python`，POSIX/macOS 与 Windows PowerShell fallback 会枚举候选并优先 Python 3.11+
 - `.codex/hooks.json` 的 hook command entrypoint；bootstrap 会按当前宿主环境刷新为 `.ps1` 或 `.sh` 入口
 - `.github/CODEOWNERS` 中的 owner 占位符；把 `@REPLACE_WITH_OWNER` 改为新项目真实 owner/team

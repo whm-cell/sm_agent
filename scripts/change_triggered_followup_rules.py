@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from change_triggered_boundary_rules import BOUNDARY_TOOL_CONTRACT_PATTERNS, MOCK_DATA_AND_REUSE_RULES
 from change_triggered_enterprise_boundary_rules import ENTERPRISE_CODE_BOUNDARY_RULES
 from change_triggered_harness_sample_rules import HARNESS_SAMPLE_GAP_COMMANDS, HARNESS_SAMPLE_GAP_PATTERNS
 from change_triggered_profile_rules import PROFILE_AND_UPGRADE_RULES
+from change_triggered_runtime_rules import PYTHON_RUNTIME_AND_HOOK_RULES
 from change_triggered_rule_builder import Rule, WARNING_SAMPLE_CODE_ALIGNMENT_COMMANDS, rule
 
 
@@ -60,6 +62,7 @@ RULES: tuple[Rule, ...] = (
         (".agents/skills/harness-maintenance/references/runtime-token-budget.md",),
         "Runtime transcript or token-budget policy changed.",
     ),
+    *PYTHON_RUNTIME_AND_HOOK_RULES,
     rule(
         "config-contract-boundary",
         "review-required",
@@ -172,6 +175,7 @@ RULES: tuple[Rule, ...] = (
         (".agents/skills/requirements-traceability-maintenance/",),
         "Requirement, workstream, matrix, or technical-assumption shape may have changed.",
     ),
+    *MOCK_DATA_AND_REUSE_RULES,
     rule(
         "standard-agent-eval",
         "advisory",
@@ -283,7 +287,7 @@ RULES: tuple[Rule, ...] = (
         "tool-contract-registry",
         "blocking-candidate",
         "covered by governance job once tool contract checks are enabled",
-        ("docs/ai/tool-contracts/**", "scripts/check_tool_contracts.py", "tests/test_tool_contracts.py", "scripts/check_runtime_execution_snapshots.py", "scripts/verify_remote_trace_interop.py", "scripts/check_remote_trace_interop_report.py", "scripts/check_task_outcome_eval_dataset.py", "scripts/run_task_outcome_eval_dataset.py", "scripts/summarize_harness_capabilities.py", "scripts/check_ci_agent_contract.py", "scripts/check_external_harness_decisions.py", "scripts/run_sandboxed_command.py"),
+        ("docs/ai/tool-contracts/**", "scripts/check_tool_contracts.py", "tests/test_tool_contracts.py", "scripts/check_runtime_execution_snapshots.py", "scripts/verify_remote_trace_interop.py", "scripts/check_remote_trace_interop_report.py", "scripts/check_task_outcome_eval_dataset.py", "scripts/run_task_outcome_eval_dataset.py", "scripts/summarize_harness_capabilities.py", "scripts/check_ci_agent_contract.py", "scripts/check_external_harness_decisions.py", "scripts/run_sandboxed_command.py", *BOUNDARY_TOOL_CONTRACT_PATTERNS),
         (".codex/hooks/run_with_repo_python.sh scripts/check_tool_contracts.py", "python3 tests/test_tool_contracts.py"),
         ("docs/ai/tool-contracts/README.md",),
         "Tool contract registry or validator changed.",

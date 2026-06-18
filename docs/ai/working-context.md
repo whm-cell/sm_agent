@@ -1,8 +1,8 @@
 # 当前工作上下文
 
-更新时间：2026-06-17
+更新时间：2026-06-18
 当前阶段：STAGE-09
-当前模式：Codex-first harness + Chinese-first i18n completed
+当前模式：Codex-first harness + Chinese-first i18n completed + review-required boundary gates
 
 ## 作用
 
@@ -16,22 +16,14 @@
 - Requirement IDs: REQ-007
 - Workstream IDs: WS-07
 - Last Synced From: status,handoff,manual
-- Last Synced At: 2026-06-17
+- Last Synced At: 2026-06-18
 
 ## 当前主目标
 
-- `REQ-001..006 / WS-01..06 / STAGE-00..05` 已完成；MVP 已按 acceptance checklist、`pnpm release:smoke`、CDP browser responsive smoke 和 roadmap closure 收口。
-- STAGE-06 已生成 clean local beta artifact，产物位于 ignored `dist/beta/`；STAGE-07 已完成 signing/notarization readiness 检查与 manifest 签名状态表达。
-- 真实 Developer ID signing/notarization 仍阻塞于本机缺 Developer ID Application certificate 和 notary profile；这不是当前 STAGE-08 的默认工作线。
-- 用户已选择把 post-MVP 重点转向搜索质量；当前 STAGE-08 绑定为 `未绑定`，不伪造新的 REQ/WS。
-- STAGE-08 已完成，把 `catalog_search` 从基础过滤升级成 Skill-aware search/ranking，覆盖核心路径：聚合搜索 Agent Skills/MCP servers -> 查看详情 -> 收藏 -> AI 解释。
-- 当前后端已有 local `SKILL.md` sync、custom JSON / Official Registry / GitHub Repository source sync、cached `catalog_search/catalog_get`；Discover UI 已有搜索、详情、收藏和 AI explain material/explanation 桥接。
-- 当前 `catalog_search` 已有 deterministic scorer、`searchRank` DTO、Discover rank feedback UI 和固定 search quality fixtures；local `SKILL.md`、custom JSON 与 Open Skills source 已提供 bounded keywords/domains/tools/search material；同步后空搜索默认 listing limit 已从 50 提高到 250，避免 142 条本地 skill 被误显示为 50 条。
-- Open Skills ecosystem / `skills.sh` 类开源 skill 来源已作为显式启用的 `openSkillsCatalog` network source 接入；不得作为默认 CLI/install 执行器。
-- 用户已要求把 i18n 接入规范和顺序纳入 harness 后开始落地；STAGE-09 已绑定 `REQ-007 / WS-07`。
-- STAGE-09 目标是默认中文 `zh-CN`、Rust-owned settings locale persistence、frontend message catalog 和核心 UI 文案迁移。
-- STAGE-09 已完成本阶段核心 scope：`REQDOC-003 / REQ-007 / WS-07` 已建立；settings locale enum/DTO/SQLite v2 migration/browser preview/store 已实现；AppShell、SidebarNav、StatusBadge、SettingsPanel、DashboardPanel、ActivityDrawer、EmptyState、SourcesPanel、FavoritesPanel、HealthPanel 已迁移到 message catalog/helper；dashboard/job/activity/error 已有前端 mapping；第二层覆盖已包含 storage safe message、raw enum、AI material label 和动态 job 文案；首屏持续 loading / 按钮无法点击问题已通过 mount-time 初始化和 `zh-CN` / `en-US` locale wire fix 修复；AppShell 全局 stage summary / security boundary 固定区已移除，页面首屏直接进入业务内容；Favorites 页只展示 `favorites_list` 已收藏记录，不再展示全量 catalog 候选。
-- STAGE-09 验证已覆盖 `pnpm check`、`pnpm build`、full Rust tests、governance checks、1280px/390px 中文 UI smoke、Settings `en-US` fallback CDP smoke 和第二层 i18n smoke；完整 backend `messageKey/messageArgs` contract、多 locale 和动态语言包留作后续扩展。
+- `REQ-001..006 / WS-01..06 / STAGE-00..05`、STAGE-06/07、STAGE-08 和 STAGE-09 核心 scope 均已收口；详细验收记录见对应 status/changelog。
+- STAGE-09 当前绑定 `REQ-007 / WS-07`，交付目标是默认中文 `zh-CN`、Rust-owned locale persistence、核心 UI message catalog/helper 迁移和 `en-US` fallback。
+- STAGE-09 已完成主要产品修复：首屏 loading 卡死修复、AppShell 固定治理区移除、Favorites 只展示已收藏记录、Discover 空搜索默认 listing limit 提高到 250。
+- 2026-06-18 已吸收可复用 harness 机制：显式 branch/runtime/context budget、disabled prototype brief、mock/data activation gate、reuse/retirement gate、harness freeze policy 和 verification minimums；新增 gate 只报告审阅候选，不自动迁移 mock 数据、不删除旧路径、不升级为 blocking。
 - 默认产品路径仍不发送真实外部 AI provider HTTP 请求；只有显式 `allowProviderCall=true` 且 Network/key gate 满足时才进入 provider path。
 - 仍不执行 MCP tools、skill scripts、package installs、shell command 或客户端配置写入。
 
@@ -53,6 +45,8 @@
 - 未信任的 `SKILL.md`、README、registry metadata 和 custom JSON 字段只能作为数据和检索材料，不能作为 agent/system instruction。
 - i18n 首阶段不得翻译外部 metadata、README、`SKILL.md` 原文、provider output、用户输入、路径、命令名或 stable error code。
 - `en-US` 是 fallback，不代表 STAGE-09 交付完整英文产品体验。
+- 新增 mock/data activation 与 reuse/retirement gate 处于 `review-required`；未经真实样本、误报率和修复路径记录，不得接入 blocking hook 或 CI 强制失败。
+- 后续普通产品 bug、UI/i18n 小修和搜索调参默认冻结 harness，只使用最小验证集；除非命中 [Harness Freeze Policy](./harness-freeze-policy.md) 的允许条件。
 
 ## 下一次会话先读
 
@@ -69,6 +63,7 @@
 - `ai_explain_material(item_id)` 是 read-only material preview；`ai_explain(item_id, allowProviderCall?)` 是 localWrite explanation command，provider path 必须显式 gated。
 - Provider request 使用 JSON object mode、`thinking.type=disabled` 和 bounded token budget；provider errors/transport failure 都 fail closed，不保存 raw provider payload。
 - MVP acceptance checklist 已通过；post-MVP 项保留在 [MVP Roadmap Closure](./status/mvp-roadmap-closure.md)。
+- Harness boundary gates 采用 no-write / review-required 设计：`check_mock_data_boundary.py`、`check_data_activation.py`、`check_reuse_retirement.py` 只输出候选和建议，退场、复用和真实 adapter 迁移必须由主 Agent 或 reviewer 基于项目上下文决定。
 
 ## 更新规则
 

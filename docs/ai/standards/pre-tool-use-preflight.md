@@ -22,7 +22,7 @@
 - `task_summary`：任务摘要，不记录 prompt、raw command 或 transcript。
 - `risk_summary`：风险摘要，只写类别和处理方式。
 - `hook_result`：`warned` 或 `silent`。
-- `triggered_findings`：`unbounded-large-output`、`destructive-command`、`externally-visible-command`、`external-tool-send` 或 `none`。
+- `triggered_findings`：`unbounded-large-output`、`long-running-output`、`sensitive-output`、`destructive-command`、`externally-visible-command`、`external-tool-send` 或 `none`。
 - `operator_decisions`：`bounded-output`、`explicit-confirmation`、`draft-prepared`、`cancelled`、`proceeded-as-is`、`no-action` 或 `none`。
 - `outcome`：`accepted`、`pending` 或 `rejected`。
 - `false_positive`：该 warning 是否被判为误报。
@@ -38,6 +38,8 @@
 - `silent` 样本必须使用 `triggered_findings: ["none"]`。
 - `none` 不能和其他 finding / decision 混用。
 - warning `additionalContext` 会显示 finding codes 和 bounded sample capture gate，便于真实 warning 发生后填充 pending placeholder；这些 codes 不是授权、阻断或 accepted evidence。
+- 大范围 `sed -n`、整文件 `nl -ba`、shell glob 循环读文件会按 large-output 风险提醒；稠密治理文档如 `docs/ai/check-registry.md` 和 `docs/requirements/traceability-matrix.md` 使用更小窗口。
+- `runtime-token-budget`、`token-budget`、`token-count` 等治理文档/脚本名不按 secret token 文件处理；真实 token、secret、credential、`.env`、key material 仍按 `sensitive-output` 提醒。
 
 ## 验证
 

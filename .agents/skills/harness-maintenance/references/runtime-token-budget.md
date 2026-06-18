@@ -43,12 +43,16 @@ Primary evidence:
   the task explicitly needs a larger bounded excerpt.
 - PreToolUse warnings should be catalog-driven and name bounded alternatives, not just warn.
   The current starter-safe catalog covers broad search/listing (`rg`, recursive `grep`, `find`,
-  `tree`, `ls -R`), logs (`docker logs`, `kubectl logs`, `journalctl`), full diffs, secret/env
-  exposure (`env`, `.env`, `kubectl get secret`, cloud auth/env commands), project search tools
-  (`fd`, `ag`, `ack`, `gh api --paginate`), and long-running test/build/install output.
+  `tree`, `ls -R`), logs (`docker logs`, `kubectl logs`, `journalctl`), full diffs, large
+  `sed` windows, full-file `nl -ba`, shell glob read loops, secret/env exposure (`env`, `.env`,
+  `kubectl get secret`, cloud auth/env commands), project search tools (`fd`, `ag`, `ack`,
+  `gh api --paginate`), and long-running test/build/install output.
 - Avoid broad `rg`, full `ps`, full logs, full diffs, full `SKILL.md`, complete screenshots/base64,
-  or complete transcript/runtime JSONL in prompt context. Filter first, write large raw output to
-  `.codex/runtime/tool-outputs/<timestamp>-<slug>.log`, then summarize the bounded evidence.
+  complete transcript/runtime JSONL, full-file `nl -ba`, broad shell glob loops, or large `sed`
+  windows in prompt context. Prefer `sed -n '1,120p' path` for ordinary files and smaller
+  `60` line windows for dense governance docs such as check registries and traceability matrices.
+  Filter first, write large raw output to `.codex/runtime/tool-outputs/<timestamp>-<slug>.log`,
+  then summarize the bounded evidence.
 - Use `scripts/capture_tool_output.py --slug <name> -- <command>` when a high-risk command needs
   full raw output preserved but only a bounded summary should enter the transcript. The wrapper
   writes `.log` and `.meta.json` artifacts, returns the wrapped command exit code, and prints only
@@ -84,7 +88,9 @@ Use these controls in order; each is implementable with repo-local scripts and h
    - `docker logs --tail 200 <container>`
    - `kubectl logs --tail=200 <pod>`
    - `journalctl -n 200 --no-pager`
-   - `sed -n '1,160p' path`
+   - `sed -n '1,120p' path`
+   - `nl -ba path | sed -n '1,120p'`
+   - `find path -maxdepth 1 -name '<pattern>' -print | head -20`
 2. For raw output that may exceed `5000` estimated tokens, run:
    `python3 scripts/capture_tool_output.py --slug <name> -- <command>`.
    This writes `.codex/runtime/tool-outputs/<timestamp>-<slug>.log`, records metadata, and
